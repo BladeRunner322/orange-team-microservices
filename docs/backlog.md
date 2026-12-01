@@ -34,8 +34,8 @@ Workouts считает очки за период. Leaderboard обновляе
 |---|---|---|---|
 | 1 | ADR-026, индекс ADR и план в backlog | `docs/adr-026-leaderboard` | ✅ |
 | 2 | Запускаемый скелет: main, конфигурация, bootstrap, gRPC, health-проверка, Dockerfile и `.env.example` | `feat/leaderboard-skeleton` | ✅ |
-| 3a | Domain: периоды UTC, строка рейтинга, готовый топ | `feat/leaderboard-domain` | ⬜ |
-| 3b | Domain: unit-тесты границ дня, недели, месяца и года | `feat/leaderboard-domain` | ⬜ |
+| 3a | Domain: периоды UTC, строка рейтинга, готовый топ | `feat/leaderboard-domain` | ✅ |
+| 3b | Domain: unit-тесты границ дня, недели, месяца и года | `feat/leaderboard-domain` | ✅ |
 | 4a | Use cases: чтение готового топа, обновление одного периода, порт источника очков | `feat/leaderboard-usecases` | ⬜ |
 | 4b | Use cases: моки, тесты пустого топа, сбоя обновления и смены периода | `feat/leaderboard-usecases` | ⬜ |
 | 5a | Workouts: SQL для суммирования очков за период, сортировки и лимита | `feat/workouts-period-ranking` | ⬜ |
