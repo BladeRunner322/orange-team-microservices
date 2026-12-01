@@ -1,21 +1,27 @@
 package domain
 
 import (
+	"slices"
 	"time"
-
-	"github.com/google/uuid"
 )
-
-// Entry — строка рейтинга с местом пользователя и суммой очков.
-type Entry struct {
-	Rank   int32
-	UserID uuid.UUID
-	Score  int64
-}
 
 // Leaderboard — снимок рейтинга за календарный период.
 type Leaderboard struct {
-	Period    Period
-	UpdatedAt time.Time
-	Entries   []Entry
+	period    Period
+	updatedAt time.Time
+	entries   []Entry
 }
+
+// NewLeaderboard создаёт снимок рейтинга за указанный период.
+func NewLeaderboard(period Period, updatedAt time.Time, entries []Entry) Leaderboard {
+	return Leaderboard{
+		period:    period,
+		updatedAt: updatedAt,
+		entries:   slices.Clone(entries),
+	}
+}
+
+// Геттеры.
+func (l Leaderboard) Period() Period       { return l.period }
+func (l Leaderboard) UpdatedAt() time.Time { return l.updatedAt }
+func (l Leaderboard) Entries() []Entry     { return slices.Clone(l.entries) }
