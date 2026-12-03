@@ -10,10 +10,10 @@ import (
 // UserScore — сумма очков пользователя за период, полученная от Workouts.
 type UserScore struct {
 	UserID uuid.UUID
-	Score  int64
+	Score  int
 }
 
-// WorkoutsClientInterface возвращает очки участников в порядке рейтинга.
-type WorkoutsClientInterface interface {
-	GetTop(ctx context.Context, period domain.Period, limit int32) ([]UserScore, error)
+// WorkoutsClient возвращает очки участников в порядке рейтинга.
+type WorkoutsClient interface {
+	GetTop(ctx context.Context, period domain.Period, limit int) ([]UserScore, error)
 }
