@@ -9,11 +9,11 @@ import (
 type Leaderboard struct {
 	period    Period
 	updatedAt time.Time
-	entries   []Entry
+	entries   []LeaderboardEntry
 }
 
 // NewLeaderboard создаёт снимок рейтинга за указанный период.
-func NewLeaderboard(period Period, updatedAt time.Time, entries []Entry) Leaderboard {
+func NewLeaderboard(period Period, updatedAt time.Time, entries []LeaderboardEntry) Leaderboard {
 	return Leaderboard{
 		period:    period,
 		updatedAt: updatedAt,
@@ -22,6 +22,6 @@ func NewLeaderboard(period Period, updatedAt time.Time, entries []Entry) Leaderb
 }
 
 // Геттеры.
-func (l Leaderboard) Period() Period       { return l.period }
-func (l Leaderboard) UpdatedAt() time.Time { return l.updatedAt }
-func (l Leaderboard) Entries() []Entry     { return slices.Clone(l.entries) }
+func (l Leaderboard) Period() Period              { return l.period }
+func (l Leaderboard) UpdatedAt() time.Time        { return l.updatedAt }
+func (l Leaderboard) Entries() []LeaderboardEntry { return slices.Clone(l.entries) }

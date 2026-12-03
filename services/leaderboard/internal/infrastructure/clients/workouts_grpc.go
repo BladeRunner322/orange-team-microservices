@@ -9,7 +9,7 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/services/leaderboard/internal/domain"
 )
 
-var _ ports.WorkoutsClientInterface = (*WorkoutsClient)(nil)
+var _ ports.WorkoutsClient = (*WorkoutsClient)(nil)
 
 // WorkoutsClient реализует порт клиента Workouts через gRPC.
 type WorkoutsClient struct {
@@ -22,7 +22,7 @@ func NewWorkoutsClient(ctx context.Context, cfg client.Config) (*WorkoutsClient,
 }
 
 // GetTop запрашивает первые строки рейтинга за заданный период.
-func (c *WorkoutsClient) GetTop(ctx context.Context, period domain.Period, limit int32) ([]ports.UserScore, error) {
+func (c *WorkoutsClient) GetTop(ctx context.Context, period domain.Period, limit int) ([]ports.UserScore, error) {
 	// TODO: Вызвать внутренний gRPC-метод Workouts и преобразовать ответ в список очков.
 	return nil, errors.ErrUnsupported
 }
