@@ -36,8 +36,8 @@ Workouts считает очки за период. Leaderboard обновляе
 | 2 | Запускаемый скелет: main, конфигурация, bootstrap, gRPC, health-проверка, Dockerfile и `.env.example` | `feat/leaderboard-skeleton` | ✅ |
 | 3a | Domain: периоды UTC, строка рейтинга, готовый топ | `feat/leaderboard-domain` | ✅ |
 | 3b | Domain: unit-тесты границ дня, недели, месяца и года | `feat/leaderboard-domain` | ✅ |
-| 4a | Use cases: чтение готового топа, обновление одного периода, порт источника очков | `feat/leaderboard-usecases` | ⬜ |
-| 4b | Use cases: моки, тесты пустого топа, сбоя обновления и смены периода | `feat/leaderboard-usecases` | ⬜ |
+| 4a | Use cases: чтение готового топа, обновление одного периода, порт источника очков | `feat/leaderboard-usecases` | ✅ |
+| 4b | Use cases: моки, тесты пустого топа, сбоя обновления и смены периода | `feat/leaderboard-usecases` | ✅ |
 | 5a | Workouts: SQL для суммирования очков за период, сортировки и лимита | `feat/workouts-period-ranking` | ⬜ |
 | 5b | Workouts: интеграционные тесты SQL, включая границы периода, фильтрацию, равные очки и лимит | `feat/workouts-period-ranking` | ⬜ |
 | 5c | Workouts: внутренний gRPC-метод, мапперы, валидация и проверка доступа | `feat/workouts-period-ranking` | ⬜ |
