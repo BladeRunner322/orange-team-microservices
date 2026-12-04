@@ -3,7 +3,8 @@ version: '3'
 tasks:
   run:
     desc: 'Run exercises locally (auto-starts postgres + runs migrations)'
-    deps: [generate]
+    deps: [":generate"]
+    dotenv: ['services/exercises/.env']
     cmds:
       - docker compose up -d postgres-exercises
       - docker compose run --rm migrate-exercises
