@@ -6,8 +6,10 @@ package postgres_repo
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/nullable"
+	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	trmmanager "github.com/avito-tech/go-transaction-manager/trm/v2/manager"
@@ -277,6 +279,83 @@ func runWorkoutRepositoryTests(t *testing.T, repo *WorkoutRepository) {
 		score, err := repo.GetUserScore(ctx, uuid.New())
 		require.NoError(t, err)
 		assert.Equal(t, 0, score)
+	})
+
+	t.Run("GetTopScores суммирует очки в пределах периода", func(t *testing.T) {
+		start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(0, 0, 1)
+		userID := uuid.New()
+
+		createCompleted := func(completedAt time.Time, score int) {
+			t.Helper()
+
+			startedAt := completedAt.Add(-time.Hour)
+			workout := domain.RestoreWorkout(
+				uuid.New(), 1, userID, domain.StatusCompleted,
+				&startedAt, &completedAt, score, nil, 5, false, startedAt, nil,
+			)
+			_, err := repo.Create(ctx, workout)
+			require.NoError(t, err)
+		}
+
+		createCompleted(start.Add(-time.Second), 100)
+		createCompleted(start, 40)
+		createCompleted(end.Add(-time.Second), 20)
+		createCompleted(end, 200)
+
+		scores, err := repo.GetTopScores(ctx, start, end, 10)
+
+		require.NoError(t, err)
+		assert.Equal(t, []ports.UserScore{
+			{UserID: userID, Score: 60},
+		}, scores)
+	})
+
+	t.Run("GetTopScores фильтрует, сортирует и ограничивает топ", func(t *testing.T) {
+		start := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(0, 0, 1)
+		completedAt := start.Add(time.Hour)
+
+		createWorkout := func(userID uuid.UUID, status domain.Status, score int) domain.Workout {
+			t.Helper()
+
+			workout := domain.RestoreWorkout(
+				uuid.New(), 1, userID, status,
+				&start, &completedAt, score, nil, 5, false, start, nil,
+			)
+			created, err := repo.Create(ctx, workout)
+			require.NoError(t, err)
+			return created
+		}
+
+		lowerScoreID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+		firstID := uuid.MustParse("00000000-0000-0000-0000-000000000002")
+		secondID := uuid.MustParse("00000000-0000-0000-0000-000000000003")
+
+		createWorkout(secondID, domain.StatusCompleted, 60)
+		createWorkout(firstID, domain.StatusCompleted, 60)
+		createWorkout(lowerScoreID, domain.StatusCompleted, 30)
+		createWorkout(uuid.New(), domain.StatusCompleted, 0)
+
+		// Дата и очки заданы намеренно, чтобы отдельно проверить фильтр по статусу.
+		createWorkout(uuid.New(), domain.StatusInProgress, 100)
+
+		deleted := createWorkout(uuid.New(), domain.StatusCompleted, 200)
+		require.NoError(t, repo.MarkDeleted(ctx, deleted.UserID(), deleted.ID()))
+
+		want := []ports.UserScore{
+			{UserID: firstID, Score: 60},
+			{UserID: secondID, Score: 60},
+			{UserID: lowerScoreID, Score: 30},
+		}
+
+		scores, err := repo.GetTopScores(ctx, start, end, 10)
+		require.NoError(t, err)
+		assert.Equal(t, want, scores)
+
+		limited, err := repo.GetTopScores(ctx, start, end, 1)
+		require.NoError(t, err)
+		assert.Equal(t, want[:1], limited)
 	})
 
 	// ============================================================
