@@ -2,6 +2,8 @@ package usecases
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
@@ -130,6 +132,10 @@ func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UU
 		}
 	}
 	return sum, nil
+}
+
+func (m *mockWorkoutRepository) GetTopScores(_ context.Context, _ time.Time, _ time.Time, _ int) ([]ports.UserScore, error) {
+	return nil, errors.ErrUnsupported
 }
 
 // ============================================================

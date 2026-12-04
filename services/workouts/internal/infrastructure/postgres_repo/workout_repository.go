@@ -8,6 +8,7 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgerrors"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	"github.com/google/uuid"
@@ -247,4 +248,51 @@ func (r *WorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) 
 	}
 
 	return score, nil
+}
+
+// GetTopScores возвращает пользователей с положительной суммой очков за период.
+// При равных очках порядок определяется по user_id.
+func (r *WorkoutRepository) GetTopScores(
+	ctx context.Context,
+	start time.Time,
+	end time.Time,
+	limit int,
+) ([]ports.UserScore, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.opTimeout)
+	defer cancel()
+
+	query := `
+		SELECT user_id, SUM(workout_score) AS score
+		FROM workouts.workouts
+		WHERE status = 'completed'
+		  AND deleted_at IS NULL
+		  AND completed_at >= $1
+		  AND completed_at < $2
+		GROUP BY user_id
+		HAVING SUM(workout_score) > 0
+		ORDER BY score DESC, user_id ASC
+		LIMIT $3
+	`
+
+	rows, err := r.queryExecutor(ctx).Query(ctx, query, start, end, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query top scores: %w", err)
+	}
+	defer rows.Close()
+
+	scores := make([]ports.UserScore, 0)
+	for rows.Next() {
+		var score ports.UserScore
+		if err := rows.Scan(&score.UserID, &score.Score); err != nil {
+			return nil, fmt.Errorf("scan top score: %w", err)
+		}
+
+		scores = append(scores, score)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate top scores: %w", err)
+	}
+
+	return scores, nil
 }
