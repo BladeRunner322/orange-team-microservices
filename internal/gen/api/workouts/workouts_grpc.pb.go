@@ -29,6 +29,7 @@ const (
 	WorkoutsService_PatchWorkoutExercise_FullMethodName  = "/workouts.WorkoutsService/PatchWorkoutExercise"
 	WorkoutsService_DeleteWorkoutExercise_FullMethodName = "/workouts.WorkoutsService/DeleteWorkoutExercise"
 	WorkoutsService_GetUserScore_FullMethodName          = "/workouts.WorkoutsService/GetUserScore"
+	WorkoutsService_GetTopScores_FullMethodName          = "/workouts.WorkoutsService/GetTopScores"
 )
 
 // WorkoutsServiceClient is the client API for WorkoutsService service.
@@ -45,6 +46,7 @@ type WorkoutsServiceClient interface {
 	PatchWorkoutExercise(ctx context.Context, in *PatchWorkoutExerciseRequest, opts ...grpc.CallOption) (*WorkoutExercise, error)
 	DeleteWorkoutExercise(ctx context.Context, in *DeleteWorkoutExerciseRequest, opts ...grpc.CallOption) (*DeleteWorkoutExerciseResponse, error)
 	GetUserScore(ctx context.Context, in *GetUserScoreRequest, opts ...grpc.CallOption) (*GetUserScoreResponse, error)
+	GetTopScores(ctx context.Context, in *GetTopScoresRequest, opts ...grpc.CallOption) (*GetTopScoresResponse, error)
 }
 
 type workoutsServiceClient struct {
@@ -155,6 +157,16 @@ func (c *workoutsServiceClient) GetUserScore(ctx context.Context, in *GetUserSco
 	return out, nil
 }
 
+func (c *workoutsServiceClient) GetTopScores(ctx context.Context, in *GetTopScoresRequest, opts ...grpc.CallOption) (*GetTopScoresResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopScoresResponse)
+	err := c.cc.Invoke(ctx, WorkoutsService_GetTopScores_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkoutsServiceServer is the server API for WorkoutsService service.
 // All implementations must embed UnimplementedWorkoutsServiceServer
 // for forward compatibility.
@@ -169,6 +181,7 @@ type WorkoutsServiceServer interface {
 	PatchWorkoutExercise(context.Context, *PatchWorkoutExerciseRequest) (*WorkoutExercise, error)
 	DeleteWorkoutExercise(context.Context, *DeleteWorkoutExerciseRequest) (*DeleteWorkoutExerciseResponse, error)
 	GetUserScore(context.Context, *GetUserScoreRequest) (*GetUserScoreResponse, error)
+	GetTopScores(context.Context, *GetTopScoresRequest) (*GetTopScoresResponse, error)
 	mustEmbedUnimplementedWorkoutsServiceServer()
 }
 
@@ -208,6 +221,9 @@ func (UnimplementedWorkoutsServiceServer) DeleteWorkoutExercise(context.Context,
 }
 func (UnimplementedWorkoutsServiceServer) GetUserScore(context.Context, *GetUserScoreRequest) (*GetUserScoreResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetUserScore not implemented")
+}
+func (UnimplementedWorkoutsServiceServer) GetTopScores(context.Context, *GetTopScoresRequest) (*GetTopScoresResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopScores not implemented")
 }
 func (UnimplementedWorkoutsServiceServer) mustEmbedUnimplementedWorkoutsServiceServer() {}
 func (UnimplementedWorkoutsServiceServer) testEmbeddedByValue()                         {}
@@ -410,6 +426,24 @@ func _WorkoutsService_GetUserScore_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkoutsService_GetTopScores_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopScoresRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkoutsServiceServer).GetTopScores(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkoutsService_GetTopScores_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkoutsServiceServer).GetTopScores(ctx, req.(*GetTopScoresRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkoutsService_ServiceDesc is the grpc.ServiceDesc for WorkoutsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -456,6 +490,10 @@ var WorkoutsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetUserScore",
 			Handler:    _WorkoutsService_GetUserScore_Handler,
+		},
+		{
+			MethodName: "GetTopScores",
+			Handler:    _WorkoutsService_GetTopScores_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

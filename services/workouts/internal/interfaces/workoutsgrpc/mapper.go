@@ -5,6 +5,7 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/workouts"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/nullable"
+	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -259,6 +260,18 @@ func protoWorkoutExercisesFromDomain(es []domain.WorkoutExercise) []*workouts.Wo
 	result := make([]*workouts.WorkoutExercise, 0, len(es))
 	for _, e := range es {
 		result = append(result, protoWorkoutExerciseFromDomain(e))
+	}
+	return result
+}
+
+// protoUserScoresFromPort преобразует строки рейтинга в protobuf, сохраняя их порядок.
+func protoUserScoresFromPort(scores []ports.UserScore) []*workouts.UserScore {
+	result := make([]*workouts.UserScore, 0, len(scores))
+	for _, score := range scores {
+		result = append(result, &workouts.UserScore{
+			UserId: score.UserID.String(),
+			Score:  int64(score.Score),
+		})
 	}
 	return result
 }

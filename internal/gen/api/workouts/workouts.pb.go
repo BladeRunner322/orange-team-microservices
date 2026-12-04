@@ -718,6 +718,162 @@ func (x *GetUserScoreResponse) GetScore() int64 {
 	return 0
 }
 
+type GetTopScoresRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Start         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	End           *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end,proto3" json:"end,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopScoresRequest) Reset() {
+	*x = GetTopScoresRequest{}
+	mi := &file_workouts_workouts_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopScoresRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopScoresRequest) ProtoMessage() {}
+
+func (x *GetTopScoresRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workouts_workouts_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopScoresRequest.ProtoReflect.Descriptor instead.
+func (*GetTopScoresRequest) Descriptor() ([]byte, []int) {
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetTopScoresRequest) GetStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+func (x *GetTopScoresRequest) GetEnd() *timestamppb.Timestamp {
+	if x != nil {
+		return x.End
+	}
+	return nil
+}
+
+func (x *GetTopScoresRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type GetTopScoresResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scores        []*UserScore           `protobuf:"bytes,1,rep,name=scores,proto3" json:"scores,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopScoresResponse) Reset() {
+	*x = GetTopScoresResponse{}
+	mi := &file_workouts_workouts_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopScoresResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopScoresResponse) ProtoMessage() {}
+
+func (x *GetTopScoresResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workouts_workouts_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopScoresResponse.ProtoReflect.Descriptor instead.
+func (*GetTopScoresResponse) Descriptor() ([]byte, []int) {
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetTopScoresResponse) GetScores() []*UserScore {
+	if x != nil {
+		return x.Scores
+	}
+	return nil
+}
+
+type UserScore struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Score         int64                  `protobuf:"varint,2,opt,name=score,proto3" json:"score,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserScore) Reset() {
+	*x = UserScore{}
+	mi := &file_workouts_workouts_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserScore) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserScore) ProtoMessage() {}
+
+func (x *UserScore) ProtoReflect() protoreflect.Message {
+	mi := &file_workouts_workouts_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserScore.ProtoReflect.Descriptor instead.
+func (*UserScore) Descriptor() ([]byte, []int) {
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UserScore) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *UserScore) GetScore() int64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
 type Workout struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	Id                       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -738,7 +894,7 @@ type Workout struct {
 
 func (x *Workout) Reset() {
 	*x = Workout{}
-	mi := &file_workouts_workouts_proto_msgTypes[14]
+	mi := &file_workouts_workouts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +906,7 @@ func (x *Workout) String() string {
 func (*Workout) ProtoMessage() {}
 
 func (x *Workout) ProtoReflect() protoreflect.Message {
-	mi := &file_workouts_workouts_proto_msgTypes[14]
+	mi := &file_workouts_workouts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +919,7 @@ func (x *Workout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Workout.ProtoReflect.Descriptor instead.
 func (*Workout) Descriptor() ([]byte, []int) {
-	return file_workouts_workouts_proto_rawDescGZIP(), []int{14}
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Workout) GetId() string {
@@ -859,7 +1015,7 @@ type GetWorkoutsResponse struct {
 
 func (x *GetWorkoutsResponse) Reset() {
 	*x = GetWorkoutsResponse{}
-	mi := &file_workouts_workouts_proto_msgTypes[15]
+	mi := &file_workouts_workouts_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +1027,7 @@ func (x *GetWorkoutsResponse) String() string {
 func (*GetWorkoutsResponse) ProtoMessage() {}
 
 func (x *GetWorkoutsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workouts_workouts_proto_msgTypes[15]
+	mi := &file_workouts_workouts_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +1040,7 @@ func (x *GetWorkoutsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkoutsResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkoutsResponse) Descriptor() ([]byte, []int) {
-	return file_workouts_workouts_proto_rawDescGZIP(), []int{15}
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetWorkoutsResponse) GetWorkouts() []*Workout {
@@ -915,7 +1071,7 @@ type WorkoutExercise struct {
 
 func (x *WorkoutExercise) Reset() {
 	*x = WorkoutExercise{}
-	mi := &file_workouts_workouts_proto_msgTypes[16]
+	mi := &file_workouts_workouts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1083,7 @@ func (x *WorkoutExercise) String() string {
 func (*WorkoutExercise) ProtoMessage() {}
 
 func (x *WorkoutExercise) ProtoReflect() protoreflect.Message {
-	mi := &file_workouts_workouts_proto_msgTypes[16]
+	mi := &file_workouts_workouts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1096,7 @@ func (x *WorkoutExercise) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkoutExercise.ProtoReflect.Descriptor instead.
 func (*WorkoutExercise) Descriptor() ([]byte, []int) {
-	return file_workouts_workouts_proto_rawDescGZIP(), []int{16}
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WorkoutExercise) GetId() string {
@@ -1043,7 +1199,7 @@ type GetWorkoutExercisesResponse struct {
 
 func (x *GetWorkoutExercisesResponse) Reset() {
 	*x = GetWorkoutExercisesResponse{}
-	mi := &file_workouts_workouts_proto_msgTypes[17]
+	mi := &file_workouts_workouts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +1211,7 @@ func (x *GetWorkoutExercisesResponse) String() string {
 func (*GetWorkoutExercisesResponse) ProtoMessage() {}
 
 func (x *GetWorkoutExercisesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workouts_workouts_proto_msgTypes[17]
+	mi := &file_workouts_workouts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +1224,7 @@ func (x *GetWorkoutExercisesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkoutExercisesResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkoutExercisesResponse) Descriptor() ([]byte, []int) {
-	return file_workouts_workouts_proto_rawDescGZIP(), []int{17}
+	return file_workouts_workouts_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetWorkoutExercisesResponse) GetWorkoutExercises() []*WorkoutExercise {
@@ -1137,7 +1293,16 @@ const file_workouts_workouts_proto_rawDesc = "" +
 	"\x13workout_exercise_id\x18\x02 \x01(\tR\x11workoutExerciseId\"\x1f\n" +
 	"\x1dDeleteWorkoutExerciseResponse\",\n" +
 	"\x14GetUserScoreResponse\x12\x14\n" +
-	"\x05score\x18\x01 \x01(\x03R\x05score\"\x87\x04\n" +
+	"\x05score\x18\x01 \x01(\x03R\x05score\"\x8b\x01\n" +
+	"\x13GetTopScoresRequest\x120\n" +
+	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
+	"\x03end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"C\n" +
+	"\x14GetTopScoresResponse\x12+\n" +
+	"\x06scores\x18\x01 \x03(\v2\x13.workouts.UserScoreR\x06scores\":\n" +
+	"\tUserScore\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x03R\x05score\"\x87\x04\n" +
 	"\aWorkout\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x17\n" +
@@ -1186,7 +1351,7 @@ const file_workouts_workouts_proto_rawDesc = "" +
 	"\x05_repsB\v\n" +
 	"\t_duration\"e\n" +
 	"\x1bGetWorkoutExercisesResponse\x12F\n" +
-	"\x11workout_exercises\x18\x01 \x03(\v2\x19.workouts.WorkoutExerciseR\x10workoutExercises2\xc6\x06\n" +
+	"\x11workout_exercises\x18\x01 \x03(\v2\x19.workouts.WorkoutExerciseR\x10workoutExercises2\x95\a\n" +
 	"\x0fWorkoutsService\x12B\n" +
 	"\rCreateWorkout\x12\x1e.workouts.CreateWorkoutRequest\x1a\x11.workouts.Workout\x12<\n" +
 	"\n" +
@@ -1198,7 +1363,8 @@ const file_workouts_workouts_proto_rawDesc = "" +
 	"\x13GetWorkoutExercises\x12$.workouts.GetWorkoutExercisesRequest\x1a%.workouts.GetWorkoutExercisesResponse\x12X\n" +
 	"\x14PatchWorkoutExercise\x12%.workouts.PatchWorkoutExerciseRequest\x1a\x19.workouts.WorkoutExercise\x12h\n" +
 	"\x15DeleteWorkoutExercise\x12&.workouts.DeleteWorkoutExerciseRequest\x1a'.workouts.DeleteWorkoutExerciseResponse\x12M\n" +
-	"\fGetUserScore\x12\x1d.workouts.GetUserScoreRequest\x1a\x1e.workouts.GetUserScoreResponseB\x1bZ\x19internal/gen/api/workoutsb\x06proto3"
+	"\fGetUserScore\x12\x1d.workouts.GetUserScoreRequest\x1a\x1e.workouts.GetUserScoreResponse\x12M\n" +
+	"\fGetTopScores\x12\x1d.workouts.GetTopScoresRequest\x1a\x1e.workouts.GetTopScoresResponseB\x1bZ\x19internal/gen/api/workoutsb\x06proto3"
 
 var (
 	file_workouts_workouts_proto_rawDescOnce sync.Once
@@ -1212,7 +1378,7 @@ func file_workouts_workouts_proto_rawDescGZIP() []byte {
 	return file_workouts_workouts_proto_rawDescData
 }
 
-var file_workouts_workouts_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_workouts_workouts_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_workouts_workouts_proto_goTypes = []any{
 	(*NullableInt32)(nil),                 // 0: workouts.NullableInt32
 	(*CreateWorkoutRequest)(nil),          // 1: workouts.CreateWorkoutRequest
@@ -1228,47 +1394,55 @@ var file_workouts_workouts_proto_goTypes = []any{
 	(*DeleteWorkoutExerciseRequest)(nil),  // 11: workouts.DeleteWorkoutExerciseRequest
 	(*DeleteWorkoutExerciseResponse)(nil), // 12: workouts.DeleteWorkoutExerciseResponse
 	(*GetUserScoreResponse)(nil),          // 13: workouts.GetUserScoreResponse
-	(*Workout)(nil),                       // 14: workouts.Workout
-	(*GetWorkoutsResponse)(nil),           // 15: workouts.GetWorkoutsResponse
-	(*WorkoutExercise)(nil),               // 16: workouts.WorkoutExercise
-	(*GetWorkoutExercisesResponse)(nil),   // 17: workouts.GetWorkoutExercisesResponse
-	(*timestamppb.Timestamp)(nil),         // 18: google.protobuf.Timestamp
+	(*GetTopScoresRequest)(nil),           // 14: workouts.GetTopScoresRequest
+	(*GetTopScoresResponse)(nil),          // 15: workouts.GetTopScoresResponse
+	(*UserScore)(nil),                     // 16: workouts.UserScore
+	(*Workout)(nil),                       // 17: workouts.Workout
+	(*GetWorkoutsResponse)(nil),           // 18: workouts.GetWorkoutsResponse
+	(*WorkoutExercise)(nil),               // 19: workouts.WorkoutExercise
+	(*GetWorkoutExercisesResponse)(nil),   // 20: workouts.GetWorkoutExercisesResponse
+	(*timestamppb.Timestamp)(nil),         // 21: google.protobuf.Timestamp
 }
 var file_workouts_workouts_proto_depIdxs = []int32{
 	0,  // 0: workouts.PatchWorkoutRequest.intensity:type_name -> workouts.NullableInt32
-	18, // 1: workouts.Workout.started_at:type_name -> google.protobuf.Timestamp
-	18, // 2: workouts.Workout.completed_at:type_name -> google.protobuf.Timestamp
-	18, // 3: workouts.Workout.created_at:type_name -> google.protobuf.Timestamp
-	18, // 4: workouts.Workout.updated_at:type_name -> google.protobuf.Timestamp
-	14, // 5: workouts.GetWorkoutsResponse.workouts:type_name -> workouts.Workout
-	18, // 6: workouts.WorkoutExercise.created_at:type_name -> google.protobuf.Timestamp
-	18, // 7: workouts.WorkoutExercise.updated_at:type_name -> google.protobuf.Timestamp
-	16, // 8: workouts.GetWorkoutExercisesResponse.workout_exercises:type_name -> workouts.WorkoutExercise
-	1,  // 9: workouts.WorkoutsService.CreateWorkout:input_type -> workouts.CreateWorkoutRequest
-	4,  // 10: workouts.WorkoutsService.GetWorkout:input_type -> workouts.GetWorkoutRequest
-	2,  // 11: workouts.WorkoutsService.GetWorkouts:input_type -> workouts.GetWorkoutsRequest
-	5,  // 12: workouts.WorkoutsService.PatchWorkout:input_type -> workouts.PatchWorkoutRequest
-	6,  // 13: workouts.WorkoutsService.DeleteWorkout:input_type -> workouts.DeleteWorkoutRequest
-	8,  // 14: workouts.WorkoutsService.CreateWorkoutExercise:input_type -> workouts.CreateWorkoutExerciseRequest
-	9,  // 15: workouts.WorkoutsService.GetWorkoutExercises:input_type -> workouts.GetWorkoutExercisesRequest
-	10, // 16: workouts.WorkoutsService.PatchWorkoutExercise:input_type -> workouts.PatchWorkoutExerciseRequest
-	11, // 17: workouts.WorkoutsService.DeleteWorkoutExercise:input_type -> workouts.DeleteWorkoutExerciseRequest
-	3,  // 18: workouts.WorkoutsService.GetUserScore:input_type -> workouts.GetUserScoreRequest
-	14, // 19: workouts.WorkoutsService.CreateWorkout:output_type -> workouts.Workout
-	14, // 20: workouts.WorkoutsService.GetWorkout:output_type -> workouts.Workout
-	15, // 21: workouts.WorkoutsService.GetWorkouts:output_type -> workouts.GetWorkoutsResponse
-	14, // 22: workouts.WorkoutsService.PatchWorkout:output_type -> workouts.Workout
-	7,  // 23: workouts.WorkoutsService.DeleteWorkout:output_type -> workouts.DeleteWorkoutResponse
-	16, // 24: workouts.WorkoutsService.CreateWorkoutExercise:output_type -> workouts.WorkoutExercise
-	17, // 25: workouts.WorkoutsService.GetWorkoutExercises:output_type -> workouts.GetWorkoutExercisesResponse
-	16, // 26: workouts.WorkoutsService.PatchWorkoutExercise:output_type -> workouts.WorkoutExercise
-	12, // 27: workouts.WorkoutsService.DeleteWorkoutExercise:output_type -> workouts.DeleteWorkoutExerciseResponse
-	13, // 28: workouts.WorkoutsService.GetUserScore:output_type -> workouts.GetUserScoreResponse
-	19, // [19:29] is the sub-list for method output_type
-	9,  // [9:19] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	21, // 1: workouts.GetTopScoresRequest.start:type_name -> google.protobuf.Timestamp
+	21, // 2: workouts.GetTopScoresRequest.end:type_name -> google.protobuf.Timestamp
+	16, // 3: workouts.GetTopScoresResponse.scores:type_name -> workouts.UserScore
+	21, // 4: workouts.Workout.started_at:type_name -> google.protobuf.Timestamp
+	21, // 5: workouts.Workout.completed_at:type_name -> google.protobuf.Timestamp
+	21, // 6: workouts.Workout.created_at:type_name -> google.protobuf.Timestamp
+	21, // 7: workouts.Workout.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 8: workouts.GetWorkoutsResponse.workouts:type_name -> workouts.Workout
+	21, // 9: workouts.WorkoutExercise.created_at:type_name -> google.protobuf.Timestamp
+	21, // 10: workouts.WorkoutExercise.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 11: workouts.GetWorkoutExercisesResponse.workout_exercises:type_name -> workouts.WorkoutExercise
+	1,  // 12: workouts.WorkoutsService.CreateWorkout:input_type -> workouts.CreateWorkoutRequest
+	4,  // 13: workouts.WorkoutsService.GetWorkout:input_type -> workouts.GetWorkoutRequest
+	2,  // 14: workouts.WorkoutsService.GetWorkouts:input_type -> workouts.GetWorkoutsRequest
+	5,  // 15: workouts.WorkoutsService.PatchWorkout:input_type -> workouts.PatchWorkoutRequest
+	6,  // 16: workouts.WorkoutsService.DeleteWorkout:input_type -> workouts.DeleteWorkoutRequest
+	8,  // 17: workouts.WorkoutsService.CreateWorkoutExercise:input_type -> workouts.CreateWorkoutExerciseRequest
+	9,  // 18: workouts.WorkoutsService.GetWorkoutExercises:input_type -> workouts.GetWorkoutExercisesRequest
+	10, // 19: workouts.WorkoutsService.PatchWorkoutExercise:input_type -> workouts.PatchWorkoutExerciseRequest
+	11, // 20: workouts.WorkoutsService.DeleteWorkoutExercise:input_type -> workouts.DeleteWorkoutExerciseRequest
+	3,  // 21: workouts.WorkoutsService.GetUserScore:input_type -> workouts.GetUserScoreRequest
+	14, // 22: workouts.WorkoutsService.GetTopScores:input_type -> workouts.GetTopScoresRequest
+	17, // 23: workouts.WorkoutsService.CreateWorkout:output_type -> workouts.Workout
+	17, // 24: workouts.WorkoutsService.GetWorkout:output_type -> workouts.Workout
+	18, // 25: workouts.WorkoutsService.GetWorkouts:output_type -> workouts.GetWorkoutsResponse
+	17, // 26: workouts.WorkoutsService.PatchWorkout:output_type -> workouts.Workout
+	7,  // 27: workouts.WorkoutsService.DeleteWorkout:output_type -> workouts.DeleteWorkoutResponse
+	19, // 28: workouts.WorkoutsService.CreateWorkoutExercise:output_type -> workouts.WorkoutExercise
+	20, // 29: workouts.WorkoutsService.GetWorkoutExercises:output_type -> workouts.GetWorkoutExercisesResponse
+	19, // 30: workouts.WorkoutsService.PatchWorkoutExercise:output_type -> workouts.WorkoutExercise
+	12, // 31: workouts.WorkoutsService.DeleteWorkoutExercise:output_type -> workouts.DeleteWorkoutExerciseResponse
+	13, // 32: workouts.WorkoutsService.GetUserScore:output_type -> workouts.GetUserScoreResponse
+	15, // 33: workouts.WorkoutsService.GetTopScores:output_type -> workouts.GetTopScoresResponse
+	23, // [23:34] is the sub-list for method output_type
+	12, // [12:23] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_workouts_workouts_proto_init() }
@@ -1280,15 +1454,15 @@ func file_workouts_workouts_proto_init() {
 	file_workouts_workouts_proto_msgTypes[5].OneofWrappers = []any{}
 	file_workouts_workouts_proto_msgTypes[8].OneofWrappers = []any{}
 	file_workouts_workouts_proto_msgTypes[10].OneofWrappers = []any{}
-	file_workouts_workouts_proto_msgTypes[14].OneofWrappers = []any{}
-	file_workouts_workouts_proto_msgTypes[16].OneofWrappers = []any{}
+	file_workouts_workouts_proto_msgTypes[17].OneofWrappers = []any{}
+	file_workouts_workouts_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workouts_workouts_proto_rawDesc), len(file_workouts_workouts_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

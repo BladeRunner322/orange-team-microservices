@@ -89,6 +89,7 @@ func New(cfg config.Config, log *logger.Logger) (*App, error) {
 	patchWorkoutExerciseUC := usecases.NewPatchWorkoutExercise(workoutRepo, exerciseRepo, exercisesClient, transactions, log)
 	deleteWorkoutExerciseUC := usecases.NewDeleteWorkoutExercise(workoutRepo, exerciseRepo, transactions, log)
 	getUserScoreUC := usecases.NewGetUserScore(workoutRepo, log)
+	getTopScoresUC := usecases.NewGetTopScores(workoutRepo, log)
 	log.Info("use cases initialized")
 
 	// ============================================================
@@ -110,7 +111,7 @@ func New(cfg config.Config, log *logger.Logger) (*App, error) {
 	workouts.RegisterWorkoutsServiceServer(s, workoutsgrpc.NewServer(
 		createWorkoutUC, getWorkoutUC, getWorkoutsUC, patchWorkoutUC, deleteWorkoutUC,
 		createWorkoutExerciseUC, getWorkoutExercisesUC, patchWorkoutExerciseUC, deleteWorkoutExerciseUC,
-		getUserScoreUC,
+		getUserScoreUC, getTopScoresUC,
 	))
 	log.Info("gRPC server registered")
 

@@ -41,7 +41,7 @@ Workouts считает очки за период. Leaderboard обновляе
 | 5a | Workouts: SQL для суммирования очков за период, сортировки и лимита | `feat/workouts-period-ranking` | ✅ |
 | 5b | Workouts: интеграционные тесты SQL, включая границы периода, фильтрацию, равные очки и лимит | `feat/workouts-period-ranking` | ✅ |
 | 5c | Workouts: юзкейс `GetTopScores`, валидация периода и лимита, мок и unit-тесты | `feat/workouts-period-ranking` | ✅ |
-| 5d | Workouts: внутренний gRPC-метод, мапперы и проверка доступа | `feat/workouts-period-ranking` | ⬜ |
+| 5d | Workouts: внутренний gRPC-метод, мапперы, проверка параметров protobuf и внутренний доступ по ADR-016 | `feat/workouts-period-ranking` | ✅ |
 | 6a | Leaderboard: gRPC-клиент Workouts и потокобезопасное хранилище топов в памяти | `feat/leaderboard-grpc-and-bootstrap` | ⬜ |
 | 6b | Leaderboard: воркер, немедленная загрузка, таймауты и остановка по контексту | `feat/leaderboard-grpc-and-bootstrap` | ⬜ |
 | 6c | Leaderboard: рабочие gRPC-обработчики, мапперы и подключение клиента Workouts и воркера в bootstrap | `feat/leaderboard-grpc-and-bootstrap` | ⬜ |
