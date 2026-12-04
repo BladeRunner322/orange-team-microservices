@@ -48,7 +48,7 @@ func TestGetUserScore_Execute(t *testing.T) {
 		score, err := uc.Execute(ctx)
 
 		require.NoError(t, err)
-		assert.Equal(t, int64(300), score)
+		assert.Equal(t, 300, score)
 	})
 
 	t.Run("удалённые тренировки не учитываются", func(t *testing.T) {
@@ -66,7 +66,7 @@ func TestGetUserScore_Execute(t *testing.T) {
 		score, err := uc.Execute(ctx)
 
 		require.NoError(t, err)
-		assert.Equal(t, int64(0), score)
+		assert.Equal(t, 0, score)
 	})
 
 	t.Run("нет user_id в context — ErrUnauthenticated", func(t *testing.T) {

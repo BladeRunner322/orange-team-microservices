@@ -42,3 +42,9 @@ var (
 var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 )
+
+// Рейтинг — ошибки параметров запроса топа.
+var (
+	ErrInvalidScorePeriod = errors.New("invalid score period")
+	ErrInvalidTopLimit    = errors.New("invalid top limit")
+)

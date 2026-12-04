@@ -27,6 +27,7 @@ type Server struct {
 	deleteWorkoutExerciseUC *usecases.DeleteWorkoutExercise
 
 	getUserScoreUC *usecases.GetUserScore
+	getTopScoresUC *usecases.GetTopScores
 }
 
 func NewServer(
@@ -40,6 +41,7 @@ func NewServer(
 	patchWorkoutExerciseUC *usecases.PatchWorkoutExercise,
 	deleteWorkoutExerciseUC *usecases.DeleteWorkoutExercise,
 	getUserScoreUC *usecases.GetUserScore,
+	getTopScoresUC *usecases.GetTopScores,
 ) *Server {
 	return &Server{
 		createWorkoutUC:         createWorkoutUC,
@@ -52,6 +54,7 @@ func NewServer(
 		patchWorkoutExerciseUC:  patchWorkoutExerciseUC,
 		deleteWorkoutExerciseUC: deleteWorkoutExerciseUC,
 		getUserScoreUC:          getUserScoreUC,
+		getTopScoresUC:          getTopScoresUC,
 	}
 }
 
@@ -88,6 +91,10 @@ func mapError(err error) error {
 
 	case errors.Is(err, domain.ErrInvalidWorkoutExerciseForType):
 		return status.Error(codes.InvalidArgument, "workout exercise fields do not match exercise type")
+
+	case errors.Is(err, domain.ErrInvalidScorePeriod),
+		errors.Is(err, domain.ErrInvalidTopLimit):
+		return status.Error(codes.InvalidArgument, err.Error())
 
 	// VO-ошибки — все InvalidArgument
 	case errors.Is(err, domain.ErrInvalidStatus),
@@ -312,7 +319,31 @@ func (s *Server) GetUserScore(ctx context.Context, req *workouts.GetUserScoreReq
 	}
 
 	resp := &workouts.GetUserScoreResponse{
-		Score: score,
+		Score: int64(score),
+	}
+
+	return resp, nil
+}
+
+// GetTopScores возвращает топ пользователей по сумме очков за период.
+func (s *Server) GetTopScores(ctx context.Context, req *workouts.GetTopScoresRequest) (*workouts.GetTopScoresResponse, error) {
+	start := req.GetStart()
+	if err := start.CheckValid(); err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid start timestamp")
+	}
+
+	end := req.GetEnd()
+	if err := end.CheckValid(); err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid end timestamp")
+	}
+
+	scores, err := s.getTopScoresUC.Execute(ctx, start.AsTime(), end.AsTime(), int(req.GetLimit()))
+	if err != nil {
+		return nil, mapError(err)
+	}
+
+	resp := &workouts.GetTopScoresResponse{
+		Scores: protoUserScoresFromPort(scores),
 	}
 
 	return resp, nil

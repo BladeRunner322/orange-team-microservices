@@ -3,10 +3,11 @@ version: '3'
 tasks:
   run:
     desc: Run gateway locally
-    deps: [generate]
+    deps: [":generate"]
+    dotenv: ['services/gateway/.env']
     cmds:
       - docker compose up -d redis-gateway
-      - GATEWAY_HTTP_PORT=:8091 AUTH_GRPC_ADDR=localhost:50061 REDIS_ADDR=localhost:6380 REDIS_PASSWORD=gateway_redis_secret go run services/gateway/cmd/main.go
+      - env GATEWAY_HTTP_PORT=:8091 AUTH_GRPC_ADDR=localhost:50061 PROFILES_GRPC_ADDR=localhost:50062 EXERCISES_GRPC_ADDR=localhost:50063 HABITS_GRPC_ADDR=localhost:50064 WORKOUTS_GRPC_ADDR=localhost:50065 REDIS_ADDR=localhost:6380 go run services/gateway/cmd/main.go
 
   logs:
     desc: Show Gateway service logs

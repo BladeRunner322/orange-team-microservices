@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
@@ -13,8 +14,9 @@ import (
 // ============================================================
 
 type mockWorkoutRepository struct {
-	workouts     map[uuid.UUID]domain.Workout
-	exerciseRepo *mockWorkoutExerciseRepository
+	workouts         map[uuid.UUID]domain.Workout
+	exerciseRepo     *mockWorkoutExerciseRepository
+	getTopScoresFunc func(ctx context.Context, start time.Time, end time.Time, limit int) ([]ports.UserScore, error)
 
 	// err — если задана, все методы возвращают её.
 	err error
@@ -118,18 +120,25 @@ func (m *mockWorkoutRepository) MarkDeleted(ctx context.Context, userID uuid.UUI
 	return nil
 }
 
-func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int64, error) {
+func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int, error) {
 	if m.err != nil {
 		return 0, m.err
 	}
 
-	var sum int64
+	var sum int
 	for _, w := range m.workouts {
 		if w.UserID() == userID && !w.IsDeleted() && w.Status() == domain.StatusCompleted {
-			sum += int64(w.WorkoutScore())
+			sum += w.WorkoutScore()
 		}
 	}
 	return sum, nil
+}
+
+func (m *mockWorkoutRepository) GetTopScores(ctx context.Context, start time.Time, end time.Time, limit int) ([]ports.UserScore, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	return m.getTopScoresFunc(ctx, start, end, limit)
 }
 
 // ============================================================
