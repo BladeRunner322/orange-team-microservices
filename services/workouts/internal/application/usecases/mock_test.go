@@ -2,7 +2,6 @@ package usecases
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
@@ -15,8 +14,9 @@ import (
 // ============================================================
 
 type mockWorkoutRepository struct {
-	workouts     map[uuid.UUID]domain.Workout
-	exerciseRepo *mockWorkoutExerciseRepository
+	workouts         map[uuid.UUID]domain.Workout
+	exerciseRepo     *mockWorkoutExerciseRepository
+	getTopScoresFunc func(ctx context.Context, start time.Time, end time.Time, limit int) ([]ports.UserScore, error)
 
 	// err — если задана, все методы возвращают её.
 	err error
@@ -134,8 +134,11 @@ func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UU
 	return sum, nil
 }
 
-func (m *mockWorkoutRepository) GetTopScores(_ context.Context, _ time.Time, _ time.Time, _ int) ([]ports.UserScore, error) {
-	return nil, errors.ErrUnsupported
+func (m *mockWorkoutRepository) GetTopScores(ctx context.Context, start time.Time, end time.Time, limit int) ([]ports.UserScore, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	return m.getTopScoresFunc(ctx, start, end, limit)
 }
 
 // ============================================================

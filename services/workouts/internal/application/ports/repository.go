@@ -26,7 +26,7 @@ type WorkoutRepository interface {
 	// GetTopScores возвращает до limit пользователей по убыванию суммы очков.
 	// Начало периода включается, конец исключается.
 	// При равных очках пользователи упорядочены по возрастанию userID.
-	GetTopScores(ctx context.Context, star time.Time, end time.Time, limit int) ([]UserScore, error)
+	GetTopScores(ctx context.Context, start time.Time, end time.Time, limit int) ([]UserScore, error)
 }
 
 // WorkoutExerciseRepository — работа с таблицей workouts.workout_exercises.
