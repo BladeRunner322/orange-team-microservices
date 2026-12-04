@@ -312,7 +312,7 @@ func (s *Server) GetUserScore(ctx context.Context, req *workouts.GetUserScoreReq
 	}
 
 	resp := &workouts.GetUserScoreResponse{
-		Score: score,
+		Score: int64(score),
 	}
 
 	return resp, nil

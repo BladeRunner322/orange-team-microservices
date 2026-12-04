@@ -19,7 +19,7 @@ func NewGetUserScore(repo ports.WorkoutRepository, log *logger.Logger) *GetUserS
 
 // Execute возвращает сумму workout_score по всем completed тренировкам
 // пользователя (ADR-002). user_id берётся из context (ставит Gateway).
-func (uc *GetUserScore) Execute(ctx context.Context) (int64, error) {
+func (uc *GetUserScore) Execute(ctx context.Context) (int, error) {
 	log := uc.logger.With("operation", "GetUserScore")
 
 	userID, err := userIDFromContext(ctx, log)

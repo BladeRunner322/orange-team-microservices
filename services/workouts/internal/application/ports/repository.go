@@ -15,7 +15,7 @@ type WorkoutRepository interface {
 	GetByUserID(ctx context.Context, userID uuid.UUID) ([]domain.Workout, error)
 	Update(ctx context.Context, workout domain.Workout) (domain.Workout, error)
 	MarkDeleted(ctx context.Context, userID uuid.UUID, id uuid.UUID) error
-	GetUserScore(ctx context.Context, userID uuid.UUID) (int64, error)
+	GetUserScore(ctx context.Context, userID uuid.UUID) (int, error)
 }
 
 // WorkoutExerciseRepository — работа с таблицей workouts.workout_exercises.

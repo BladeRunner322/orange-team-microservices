@@ -118,15 +118,15 @@ func (m *mockWorkoutRepository) MarkDeleted(ctx context.Context, userID uuid.UUI
 	return nil
 }
 
-func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int64, error) {
+func (m *mockWorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int, error) {
 	if m.err != nil {
 		return 0, m.err
 	}
 
-	var sum int64
+	var sum int
 	for _, w := range m.workouts {
 		if w.UserID() == userID && !w.IsDeleted() && w.Status() == domain.StatusCompleted {
-			sum += int64(w.WorkoutScore())
+			sum += w.WorkoutScore()
 		}
 	}
 	return sum, nil

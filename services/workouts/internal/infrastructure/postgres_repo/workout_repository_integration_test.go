@@ -259,7 +259,7 @@ func runWorkoutRepositoryTests(t *testing.T, repo *WorkoutRepository) {
 
 		score, err := repo.GetUserScore(ctx, userID)
 		require.NoError(t, err)
-		assert.Equal(t, int64(300), score)
+		assert.Equal(t, 300, score)
 	})
 
 	t.Run("GetUserScore удалённые не учитываются", func(t *testing.T) {
@@ -270,13 +270,13 @@ func runWorkoutRepositoryTests(t *testing.T, repo *WorkoutRepository) {
 
 		score, err := repo.GetUserScore(ctx, userID)
 		require.NoError(t, err)
-		assert.Equal(t, int64(0), score)
+		assert.Equal(t, 0, score)
 	})
 
 	t.Run("GetUserScore для пустого user — 0", func(t *testing.T) {
 		score, err := repo.GetUserScore(ctx, uuid.New())
 		require.NoError(t, err)
-		assert.Equal(t, int64(0), score)
+		assert.Equal(t, 0, score)
 	})
 
 	// ============================================================

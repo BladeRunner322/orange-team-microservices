@@ -231,7 +231,7 @@ func (r *WorkoutRepository) MarkDeleted(ctx context.Context, userID uuid.UUID, i
 
 // GetUserScore возвращает сумму workout_score по всем completed
 // тренировкам пользователя (ADR-002). Удалённые не учитываются.
-func (r *WorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int64, error) {
+func (r *WorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.opTimeout)
 	defer cancel()
 
@@ -241,7 +241,7 @@ func (r *WorkoutRepository) GetUserScore(ctx context.Context, userID uuid.UUID) 
 		WHERE user_id = $1 AND status = 'completed' AND deleted_at IS NULL
 	`
 
-	var score int64
+	var score int
 	if err := r.queryExecutor(ctx).QueryRow(ctx, query, userID).Scan(&score); err != nil {
 		return 0, fmt.Errorf("get user score: %w", err)
 	}
