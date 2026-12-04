@@ -11,6 +11,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/redis"
+	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/domain"
 )
 
@@ -29,6 +30,8 @@ func refreshTokenKey(token domain.RefreshToken) string {
 func userTokensKey(userID string) string {
 	return userTokensKeyPrefix + userID + userTokensKeySuffix
 }
+
+var _ ports.RefreshTokenRepository = (*Repository)(nil)
 
 // Repository реализует ports.RefreshTokenRepository через Redis.
 type Repository struct {

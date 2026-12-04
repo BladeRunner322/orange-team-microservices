@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var _ workouts.WorkoutsServiceServer = (*Server)(nil)
+
 type Server struct {
 	workouts.UnimplementedWorkoutsServiceServer
 

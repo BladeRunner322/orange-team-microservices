@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc/connectivity"
 )
 
+var _ ports.ProfilesClient = (*ProfilesClient)(nil)
+
 // ProfilesClient — gRPC-клиент к Profiles Service.
 type ProfilesClient struct {
 	conn   *grpc.ClientConn

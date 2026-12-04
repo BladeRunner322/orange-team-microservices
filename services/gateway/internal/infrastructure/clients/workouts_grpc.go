@@ -8,7 +8,10 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/workouts"
 	grpcclient "github.com/BladeRunner322/orange-team-microservices/pkg/grpc/client"
+	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 )
+
+var _ ports.WorkoutsClientInterface = (*WorkoutsClient)(nil)
 
 // WorkoutsClient — gRPC-клиент к сервису Workouts.
 type WorkoutsClient struct {

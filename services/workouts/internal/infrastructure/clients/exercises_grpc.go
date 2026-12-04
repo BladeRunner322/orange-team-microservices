@@ -13,6 +13,8 @@ import (
 	"google.golang.org/grpc/connectivity"
 )
 
+var _ ports.ExercisesClient = (*ExercisesClient)(nil)
+
 // ExercisesClient — gRPC-клиент к Exercises Service.
 type ExercisesClient struct {
 	conn   *grpc.ClientConn

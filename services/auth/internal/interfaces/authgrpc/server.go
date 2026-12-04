@@ -13,6 +13,8 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/domain"
 )
 
+var _ auth.AuthServiceServer = (*Server)(nil)
+
 type Server struct {
 	auth.UnimplementedAuthServiceServer
 	registerUC      *usecases.Register

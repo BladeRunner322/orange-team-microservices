@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var _ habits.HabitsServiceServer = (*Server)(nil)
+
 // Server реализует habits.HabitsServiceServer.
 type Server struct {
 	habits.UnimplementedHabitsServiceServer

@@ -13,6 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+var _ leaderboard.LeaderboardServiceServer = (*Server)(nil)
+
 type Server struct {
 	leaderboard.UnimplementedLeaderboardServiceServer
 

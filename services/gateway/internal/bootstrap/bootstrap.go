@@ -25,6 +25,8 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/middleware"
 )
 
+var _ middleware.Limiter = (*ratelimit.Limiter)(nil)
+
 // App объединяет все компоненты Gateway.
 type App struct {
 	httpServer      *http.Server

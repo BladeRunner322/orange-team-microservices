@@ -18,6 +18,8 @@ type workoutScoreClient interface {
 	GetUserScore(ctx context.Context) (*workoutspb.GetUserScoreResponse, error)
 }
 
+var _ workoutScoreClient = (ports.WorkoutsClientInterface)(nil)
+
 // GetUserHandler возвращает профиль текущего пользователя и балл за тренировки.
 func GetUserHandler(profilesClient ports.ProfilesClientInterface, workoutsClient workoutScoreClient) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

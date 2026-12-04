@@ -14,6 +14,7 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgconfig"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
 	"github.com/BladeRunner322/orange-team-microservices/services/exercises/config"
+	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/application/usecases"
 	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/infrastructure/postgres_repo"
 	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/interfaces/exercisesgrpc"
@@ -21,6 +22,8 @@ import (
 	trmmanager "github.com/avito-tech/go-transaction-manager/trm/v2/manager"
 	"google.golang.org/grpc"
 )
+
+var _ ports.TransactionManager = (*trmmanager.Manager)(nil)
 
 // App объединяет все компоненты приложения.
 type App struct {

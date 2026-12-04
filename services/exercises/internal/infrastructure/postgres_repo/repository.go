@@ -10,12 +10,15 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgerrors"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/exercises/internal/domain"
 	"github.com/google/uuid"
 
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var _ ports.Repository = (*Repository)(nil)
 
 // Repository реализует интерфейс ports.Repository для PostgreSQL.
 type Repository struct {
