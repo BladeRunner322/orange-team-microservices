@@ -10,7 +10,10 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/habits"
 	grpcclient "github.com/BladeRunner322/orange-team-microservices/pkg/grpc/client"
+	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 )
+
+var _ ports.HabitsClientInterface = (*HabitsClient)(nil)
 
 // HabitsClient — gRPC-клиент к Habits Service.
 type HabitsClient struct {

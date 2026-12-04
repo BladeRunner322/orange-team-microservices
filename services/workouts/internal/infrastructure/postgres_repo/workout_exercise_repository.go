@@ -8,11 +8,14 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgerrors"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/workouts/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var _ ports.WorkoutExerciseRepository = (*WorkoutExerciseRepository)(nil)
 
 type WorkoutExerciseRepository struct {
 	db        *pgxpool.Pool

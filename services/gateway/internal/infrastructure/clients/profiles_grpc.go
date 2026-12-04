@@ -7,9 +7,12 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/profiles"
 	grpcclient "github.com/BladeRunner322/orange-team-microservices/pkg/grpc/client"
+	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 )
+
+var _ ports.ProfilesClientInterface = (*ProfilesClient)(nil)
 
 // ProfilesClient — gRPC-клиент к Profiles Service.
 type ProfilesClient struct {

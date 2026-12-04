@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var _ exercises.ExercisesServiceServer = (*Server)(nil)
+
 // Server реализует exercises.ExercisesServiceServer.
 // Зависимости — usecase для пяти RPC.
 type Server struct {

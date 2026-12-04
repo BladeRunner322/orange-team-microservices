@@ -9,11 +9,14 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgerrors"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/habits/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/habits/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var _ ports.HabitRepository = (*HabitRepository)(nil)
 
 // HabitRepository реализует ports.HabitRepository для PostgreSQL.
 type HabitRepository struct {

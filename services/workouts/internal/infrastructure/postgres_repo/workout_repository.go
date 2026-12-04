@@ -15,6 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var _ ports.WorkoutRepository = (*WorkoutRepository)(nil)
+
 type WorkoutRepository struct {
 	db        *pgxpool.Pool
 	getter    *trmpgx.CtxGetter

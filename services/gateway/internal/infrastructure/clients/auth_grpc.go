@@ -13,6 +13,8 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 )
 
+var _ ports.AuthClientInterface = (*AuthClient)(nil)
+
 type AuthClient struct {
 	conn   *grpc.ClientConn
 	client auth.AuthServiceClient

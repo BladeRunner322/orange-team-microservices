@@ -11,6 +11,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+var _ ports.TokenManager = (*Manager)(nil)
+
 type Manager struct {
 	secret   []byte
 	issuer   string

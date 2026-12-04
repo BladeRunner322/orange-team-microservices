@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var _ profiles.ProfilesServiceServer = (*Server)(nil)
+
 // Server реализует profiles.ProfilesServiceServer.
 // Зависимости — usecases для четырёх RPC.
 type Server struct {

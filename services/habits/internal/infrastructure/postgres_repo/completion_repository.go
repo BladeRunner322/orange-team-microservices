@@ -6,11 +6,14 @@ import (
 	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/habits/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/habits/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var _ ports.CompletionRepository = (*CompletionRepository)(nil)
 
 // CompletionRepository реализует ports.CompletionRepository для PostgreSQL.
 type CompletionRepository struct {

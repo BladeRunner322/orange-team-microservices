@@ -10,7 +10,10 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/exercises"
 	grpcclient "github.com/BladeRunner322/orange-team-microservices/pkg/grpc/client"
+	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 )
+
+var _ ports.ExercisesClientInterface = (*ExercisesClient)(nil)
 
 // ExercisesClient — gRPC-клиент к Exercises Service.
 type ExercisesClient struct {
