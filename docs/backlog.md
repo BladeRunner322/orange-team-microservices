@@ -43,7 +43,7 @@ Workouts считает очки за период. Leaderboard обновляе
 | 5c | Workouts: юзкейс `GetTopScores`, валидация периода и лимита, мок и unit-тесты | `feat/workouts-period-ranking` | ✅ |
 | 5d | Workouts: внутренний gRPC-метод, мапперы, проверка параметров protobuf и внутренний доступ по ADR-016 | `feat/workouts-period-ranking` | ✅ |
 | 6a | Leaderboard: gRPC-клиент Workouts и потокобезопасное хранилище топов в памяти | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
-| 6b | Leaderboard: воркер, немедленная загрузка, таймауты и остановка по контексту | `feat/leaderboard-grpc-and-bootstrap` | ⬜ |
+| 6b | Leaderboard: воркер, немедленная загрузка, таймауты и остановка по контексту | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
 | 6c | Leaderboard: рабочие gRPC-обработчики, мапперы и подключение клиента Workouts и воркера в bootstrap | `feat/leaderboard-grpc-and-bootstrap` | ⬜ |
 | 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ⬜ |
 | 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ⬜ |
