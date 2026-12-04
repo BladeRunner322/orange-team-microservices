@@ -21,11 +21,17 @@ func NewRepository() *Repository {
 
 // Get возвращает сохранённый топ и признак его наличия.
 func (s *Repository) Get(kind domain.PeriodKind) (domain.Leaderboard, bool) {
-	// TODO: Прочитать снимок под блокировкой и вернуть копию строк рейтинга.
-	return domain.Leaderboard{}, false
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	top, ok := s.tops[kind]
+	return top, ok
 }
 
 // Save заменяет сохранённый топ для указанного вида периода.
 func (s *Repository) Save(kind domain.PeriodKind, top domain.Leaderboard) {
-	// TODO: Сохранить копию снимка под блокировкой.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.tops[kind] = top
 }
