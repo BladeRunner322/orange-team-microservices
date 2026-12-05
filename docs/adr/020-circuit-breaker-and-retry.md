@@ -106,7 +106,6 @@ side-эффектов в БД или в других сервисах. Повт�
 ```
 /auth.AuthService/ValidateToken
 /profiles.ProfilesService/GetMyProfile
-/profiles.ProfilesService/GetProfile
 /exercises.ExercisesService/GetExercise
 /exercises.ExercisesService/GetExercises
 ```
@@ -221,7 +220,7 @@ GATEWAY_RETRY_ENABLED=true
 GATEWAY_RETRY_MAX_ATTEMPTS=3
 GATEWAY_RETRY_BASE_DELAY=100ms
 GATEWAY_RETRY_MAX_DELAY=1s
-GATEWAY_RETRY_IDEMPOTENT_METHODS=/auth.AuthService/ValidateToken,/profiles.ProfilesService/GetMyProfile,/profiles.ProfilesService/GetProfile,/exercises.ExercisesService/GetExercise,/exercises.ExercisesService/GetExercises
+GATEWAY_RETRY_IDEMPOTENT_METHODS=/auth.AuthService/ValidateToken,/profiles.ProfilesService/GetMyProfile,/exercises.ExercisesService/GetExercise,/exercises.ExercisesService/GetExercises
 ```
 
 Прокидываются в `clients.NewAuthClient(...)`, `NewProfilesClient(...)`,
