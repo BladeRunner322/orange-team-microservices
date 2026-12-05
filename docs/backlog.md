@@ -45,7 +45,7 @@ Workouts считает очки за период. Leaderboard обновляе
 | 6a | Leaderboard: gRPC-клиент Workouts и потокобезопасное хранилище топов в памяти | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
 | 6b | Leaderboard: воркер, немедленная загрузка, таймауты и остановка по контексту | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
 | 6c | Leaderboard: рабочие gRPC-обработчики, мапперы и подключение клиента Workouts и воркера в bootstrap | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
-| 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ⬜ |
+| 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ✅ |
 | 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ⬜ |
 | 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ⬜ |
 | 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ⬜ |
@@ -59,20 +59,21 @@ Workouts считает очки за период. Leaderboard обновляе
 
 ## 🟡 Стоит сделать в ближайшее время
 
-| Что | ADR | Оценка | Комментарий |
-|-----|-----|--------|-------------|
-| — | — | — | Раздел пуст. Все ближайшие задачи закрыты. |
+| Что | ADR | Комментарий |
+|-----|-----|-------------|
+| Привести `.env.example` сервисов к единому стилю | [ADR-011](adr/011-naming-and-code-style.md) | Согласовать порядок общих секций и формулировки комментариев к логированию, Circuit Breaker и Retry. |
+| Пересмотреть `GetProfile` в списке Retry Gateway | [ADR-020](adr/020-circuit-breaker-and-retry.md) | Gateway сейчас не вызывает `/profiles.ProfilesService/GetProfile`. Решить, удалить ли его из списка. |
 
 ## 🟢 Низкий / техдолг
 
-| Что | ADR | Оценка | Комментарий |
-|-----|-----|--------|-------------|
-| Алерт на `/ready` Gateway | [ADR-017](adr/017-alerting.md) | ~1 ч | Нужен отдельный механизм — healthcheck смотрит на `/health` |
-| Алерт на возраст S3-дампов | [ADR-014](adr/014-backups-and-dr.md) | ~1 ч | Fail-open для S3 не покрыт |
-| govulncheck по расписанию | [ADR-012](adr/012-ci-cd-optimization.md) | ~30 мин | Отдельный workflow |
-| Dependabot / Renovate | [ADR-012](adr/012-ci-cd-optimization.md) | ~30 мин | Авто-PR на зависимости |
-| Docker logging options | [ADR-018](adr/018-storage-retention.md) | ~15 мин | `daemon.json` + перезапуск Docker |
-| Rotation SSH на Ed25519 | [ADR-006](adr/006-secrets-management.md), [ADR-021](adr/021-independent-deployment.md) | ~30 мин | `appleboy/ssh-action` уже обновлён |
+| Что | ADR | Комментарий |
+|-----|-----|-------------|
+| Алерт на `/ready` Gateway | [ADR-017](adr/017-alerting.md) | Нужен отдельный механизм — healthcheck смотрит на `/health` |
+| Алерт на возраст S3-дампов | [ADR-014](adr/014-backups-and-dr.md) | Fail-open для S3 не покрыт |
+| govulncheck по расписанию | [ADR-012](adr/012-ci-cd-optimization.md) | Отдельный workflow |
+| Dependabot / Renovate | [ADR-012](adr/012-ci-cd-optimization.md) | Авто-PR на зависимости |
+| Docker logging options | [ADR-018](adr/018-storage-retention.md) | `daemon.json` + перезапуск Docker |
+| Rotation SSH на Ed25519 | [ADR-006](adr/006-secrets-management.md), [ADR-021](adr/021-independent-deployment.md) | `appleboy/ssh-action` уже обновлён |
 
 ## 🟡 После недели наблюдений за CB/Retry
 

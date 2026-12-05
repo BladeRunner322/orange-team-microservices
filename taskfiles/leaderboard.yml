@@ -1,0 +1,13 @@
+version: '3'
+
+tasks:
+  run:
+    desc: 'Run Leaderboard locally (requires task workouts:run)'
+    deps: [":generate"]
+    dotenv: ['services/leaderboard/.env']
+    cmds:
+      - env GRPC_PORT=:50066 HTTP_PORT=:8096 WORKOUTS_GRPC_ADDR=localhost:50065 ENABLE_TLS=true TLS_CERT_FILE=./certs/server.crt TLS_KEY_FILE=./certs/server.key go run ./services/leaderboard/cmd
+
+  logs:
+    desc: Show Leaderboard service logs
+    cmds: [docker compose logs -f leaderboard]

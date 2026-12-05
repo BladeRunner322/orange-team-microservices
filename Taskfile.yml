@@ -22,7 +22,8 @@ includes:
   profiles:  ./taskfiles/profiles.yml
   exercises: ./taskfiles/exercises.yml
   habits:    ./taskfiles/habits.yml
-  workouts:  ./taskfiles/workouts.yml
+  workouts:    ./taskfiles/workouts.yml
+  leaderboard: ./taskfiles/leaderboard.yml
 
 tasks:
   # ============================================================
@@ -174,6 +175,7 @@ tasks:
       - sops --encrypt --input-type dotenv --filename-override services/habits/.env services/habits/.env > services/habits/.env.enc
       - sops --encrypt --input-type dotenv --filename-override services/workouts/.env services/workouts/.env > services/workouts/.env.enc
       - sops --encrypt --input-type binary --filename-override scripts/rclone.conf scripts/rclone.conf > scripts/rclone.conf.enc
+      - sops --encrypt --input-type dotenv --filename-override services/leaderboard/.env services/leaderboard/.env > services/leaderboard/.env.enc
 
   sops:decrypt:
     desc: Decrypt all .enc files to plain
@@ -186,6 +188,7 @@ tasks:
       - sops --decrypt --input-type dotenv --filename-override services/habits/.env services/habits/.env.enc > services/habits/.env
       - sops --decrypt --input-type dotenv --filename-override services/workouts/.env services/workouts/.env.enc > services/workouts/.env
       - sops --decrypt --input-type binary --filename-override scripts/rclone.conf scripts/rclone.conf.enc > scripts/rclone.conf
+      - sops --decrypt --input-type dotenv --filename-override services/leaderboard/.env services/leaderboard/.env.enc > services/leaderboard/.env
 
   secrets:generate:
     desc: Generate secrets files for local containers from .env
