@@ -430,6 +430,33 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # ============================================================
+  #  LEADERBOARD SERVICE – gRPC СЕРВЕР
+  # ============================================================
+  leaderboard:
+    image: ghcr.io/bladerunner322/orange-team-microservices/leaderboard:latest
+    build:
+      context: ..
+      dockerfile: services/leaderboard/Dockerfile
+    container_name: leaderboard-service
+    volumes:
+      - ../certs:/app/certs:ro
+    env_file:
+      - ../services/leaderboard/.env
+    ports:
+      - "127.0.0.1:${LEADERBOARD_GRPC_PORT}:50056"
+      - "127.0.0.1:${LEADERBOARD_HTTP_PORT}:8080"
+    environment:
+      - TLS_CERT_FILE=/app/certs/server.crt
+      - TLS_KEY_FILE=/app/certs/server.key
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
 volumes:
   # PostgreSQL
   pgdata-auth:
