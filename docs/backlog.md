@@ -86,6 +86,8 @@ Workouts считает очки за период. Leaderboard обновляе
 | Bulkheads (семафор на downstream) | [ADR-019](adr/019-microservices-evolution.md), [ADR-020](adr/020-circuit-breaker-and-retry.md) | Реальная нагрузка / инцидент «Gateway упал от затора» |
 | Fallback / degradation по эндпоинтам | [ADR-019](adr/019-microservices-evolution.md) | Появление фронта, обсуждение UX |
 | Auto-rollback (Level 2) | [ADR-012](adr/012-ci-cd-optimization.md) | Дежурный / SLA / болезненный ручной откат |
+| Запускать полный Postman E2E в CI перед деплоем на изолированном Compose-стеке. Сохранить короткий smoke после деплоя. | [ADR-012](adr/012-ci-cd-optimization.md) | Ручной прогон регулярно пропускается или регрессию в сквозном сценарии обнаружили уже после деплоя. |
+| Улучшить кеширование Docker-сборки. Сузить контекст `COPY . .`, чтобы правки конфигов и документации не сбрасывали кеш `go build`. Если компиляция всё ещё занимает заметное время, добавить кеш компилятора Go. | [ADR-012](adr/012-ci-cd-optimization.md) | Логи `Build & Push` показывают, что изменения без правок Go-кода регулярно приводят к долгой повторной компиляции. |
 | Event bus + Outbox + Saga | [ADR-019](adr/019-microservices-evolution.md) | Cross-service запись в две БД / projections (Leaderboard) |
 | Distributed tracing | [ADR-019](adr/019-microservices-evolution.md) | 5+ сервисов или fan-out (1 запрос → 3+ downstream) |
 | Несколько хостов / k8s / managed БД | [ADR-019](adr/019-microservices-evolution.md) | Реальная нагрузка, сервисов > 10 |
