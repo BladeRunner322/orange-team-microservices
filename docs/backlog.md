@@ -59,10 +59,7 @@ Workouts считает очки за период. Leaderboard обновляе
 
 ## 🟡 Стоит сделать в ближайшее время
 
-| Что | ADR | Комментарий |
-|-----|-----|-------------|
-| Привести `.env.example` сервисов к единому стилю | [ADR-011](adr/011-naming-and-code-style.md) | Согласовать порядок общих секций и формулировки комментариев к логированию, Circuit Breaker и Retry. |
-| Пересмотреть `GetProfile` в списке Retry Gateway | [ADR-020](adr/020-circuit-breaker-and-retry.md) | Gateway сейчас не вызывает `/profiles.ProfilesService/GetProfile`. Решить, удалить ли его из списка. |
+Ближайших задач нет.
 
 ## 🟢 Низкий / техдолг
 

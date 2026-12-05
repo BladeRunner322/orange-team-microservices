@@ -93,8 +93,9 @@ cd orange-team-microservices
 - **`services/exercises/.env`** — переменные Exercises Service.
 - **`services/habits/.env`** — переменные Habits Service.
 - **`services/workouts/.env`** — переменные Workouts Service.
+- **`services/leaderboard/.env`** — переменные Leaderboard Service.
 
-У каждого есть шаблон `.env.example`. Скопируйте все семь:
+Скопируйте корневой и сервисные шаблоны `.env.example`:
 
 ```bash
 cp .env.example .env
@@ -104,6 +105,7 @@ cp services/profiles/.env.example services/profiles/.env
 cp services/exercises/.env.example services/exercises/.env
 cp services/habits/.env.example services/habits/.env
 cp services/workouts/.env.example services/workouts/.env
+cp services/leaderboard/.env.example services/leaderboard/.env
 ```
 
 Затем заполните секреты в каждом из них.
