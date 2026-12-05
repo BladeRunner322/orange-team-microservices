@@ -70,6 +70,9 @@ jobs:
       - name: Build Workouts Service (smoke test)
         run: go build -v ./services/workouts/cmd/...
 
+      - name: Build Leaderboard Service (smoke test)
+        run: go build -v ./services/leaderboard/cmd/...
+
       - name: Run Integration Tests
         run: go test -tags=integration -v -timeout=15m ./...
 
@@ -91,6 +94,7 @@ jobs:
       exercises_changed: ${{ steps.compute.outputs.exercises_changed }}
       habits_changed: ${{ steps.compute.outputs.habits_changed }}
       workouts_changed: ${{ steps.compute.outputs.workouts_changed }}
+      leaderboard_changed: ${{ steps.compute.outputs.leaderboard_changed }}
       infra_changed: ${{ steps.compute.outputs.infra_changed }}
       # matrix — JSON-массив сервисов, которые надо собрать. Пустой [] — нечего собирать.
       matrix: ${{ steps.compute.outputs.matrix }}
@@ -129,6 +133,16 @@ jobs:
               - services/workouts/**
               - api/workouts/**
               - internal/gen/api/workouts/**
+              - api/profiles/**
+              - internal/gen/api/profiles/**
+              - api/exercises/**
+              - internal/gen/api/exercises/**
+            leaderboard:
+              - services/leaderboard/**
+              - api/leaderboard/**
+              - internal/gen/api/leaderboard/**
+              - api/workouts/**
+              - internal/gen/api/workouts/**
             pkg:
               - pkg/**
               - go.mod
@@ -148,13 +162,14 @@ jobs:
           RAW_EXERCISES: ${{ steps.changed.outputs.exercises_any_changed }}
           RAW_HABITS: ${{ steps.changed.outputs.habits_any_changed }}
           RAW_WORKOUTS: ${{ steps.changed.outputs.workouts_any_changed }}
+          RAW_LEADERBOARD: ${{ steps.changed.outputs.leaderboard_any_changed }}
           RAW_PKG: ${{ steps.changed.outputs.pkg_any_changed }}
           RAW_INFRA: ${{ steps.changed.outputs.infra_any_changed }}
           IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
           set -euo pipefail
 
-          # При tag push — это релиз: собираем и деплоим все 4 сервиса.
+          # При tag push — это релиз: собираем и деплоим все сервисы.
           # Инфраструктуру не трогаем (она не часть релиза сервисов).
           if [ "$IS_TAG" = "true" ]; then
             auth=true
@@ -163,6 +178,7 @@ jobs:
             exercises=true
             habits=true
             workouts=true
+            leaderboard=true
             infra=false
           else
             auth="${RAW_AUTH:-false}"
@@ -171,9 +187,10 @@ jobs:
             exercises="${RAW_EXERCISES:-false}"
             habits="${RAW_HABITS:-false}"
             workouts="${RAW_WORKOUTS:-false}"
+            leaderboard="${RAW_LEADERBOARD:-false}"
             infra="${RAW_INFRA:-false}"
 
-            # Изменения в pkg/** влияют на все пять сервисов.
+            # Изменения в pkg/** влияют на все сервисы.
             # Осознанный компромисс — статический анализ импортов
             # сложнее, чем выгода (см. ADR-021 п.1).
             if [ "${RAW_PKG:-false}" = "true" ]; then
@@ -183,6 +200,7 @@ jobs:
               exercises=true
               habits=true
               workouts=true
+              leaderboard=true
             fi
           fi
 
@@ -191,18 +209,19 @@ jobs:
           if [ "$auth" = "true" ] || [ "$gateway" = "true" ] \
              || [ "$profiles" = "true" ] || [ "$exercises" = "true" ] \
              || [ "$habits" = "true" ] || [ "$workouts" = "true" ] \
-             || [ "$infra" = "true" ]; then
+             || [ "$leaderboard" = "true" ] || [ "$infra" = "true" ]; then
             any=true
           fi
 
           # matrix — JSON-массив сервисов на сборку.
           services=()
-          [ "$auth" = "true" ]      && services+=(auth)
-          [ "$gateway" = "true" ]   && services+=(gateway)
-          [ "$profiles" = "true" ]  && services+=(profiles)
-          [ "$exercises" = "true" ] && services+=(exercises)
-          [ "$habits" = "true" ]    && services+=(habits)
-          [ "$workouts" = "true" ]  && services+=(workouts)
+          [ "$auth"        = "true" ]  && services+=(auth)
+          [ "$gateway"     = "true" ]  && services+=(gateway)
+          [ "$profiles"    = "true" ]  && services+=(profiles)
+          [ "$exercises"   = "true" ]  && services+=(exercises)
+          [ "$habits"      = "true" ]  && services+=(habits)
+          [ "$workouts"    = "true" ]  && services+=(workouts)
+          [ "$leaderboard" = "true" ]  && services+=(leaderboard)
 
           if [ ${#services[@]} -eq 0 ]; then
             matrix="[]"
@@ -218,6 +237,7 @@ jobs:
             echo "exercises_changed=$exercises"
             echo "habits_changed=$habits"
             echo "workouts_changed=$workouts"
+            echo "leaderboard_changed=$leaderboard"
             echo "infra_changed=$infra"
             echo "matrix=$matrix"
           } >> "$GITHUB_OUTPUT"
@@ -231,6 +251,7 @@ jobs:
           echo "exercises:         ${{ steps.compute.outputs.exercises_changed }}"
           echo "habits:            ${{ steps.compute.outputs.habits_changed }}"
           echo "workouts:          ${{ steps.compute.outputs.workouts_changed }}"
+          echo "leaderboard:       ${{ steps.compute.outputs.leaderboard_changed }}"
           echo "infra:             ${{ steps.compute.outputs.infra_changed }}"
           echo "matrix:            ${{ steps.compute.outputs.matrix }}"
   
@@ -319,6 +340,7 @@ jobs:
           sops --decrypt --input-type dotenv --filename-override services/exercises/.env services/exercises/.env.enc > services/exercises/.env
           sops --decrypt --input-type dotenv --filename-override services/habits/.env services/habits/.env.enc > services/habits/.env
           sops --decrypt --input-type dotenv --filename-override services/workouts/.env services/workouts/.env.enc > services/workouts/.env
+          sops --decrypt --input-type dotenv --filename-override services/leaderboard/.env services/leaderboard/.env.enc > services/leaderboard/.env
           sops --decrypt --input-type binary --filename-override scripts/rclone.conf scripts/rclone.conf.enc > scripts/rclone.conf
 
       - name: Upload .env and rclone.conf files to server
@@ -327,7 +349,7 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          source: ".env,services/auth/.env,services/gateway/.env,services/profiles/.env,services/exercises/.env,services/habits/.env,services/workouts/.env,scripts/rclone.conf"
+          source: ".env,services/auth/.env,services/gateway/.env,services/profiles/.env,services/exercises/.env,services/habits/.env,services/workouts/.env,services/leaderboard/.env,scripts/rclone.conf"
           target: "/root/projects/orange-team-microservices"
           overwrite: true
 
@@ -340,6 +362,7 @@ jobs:
           EXERCISES_CHANGED: ${{ needs.changed-services.outputs.exercises_changed }}
           HABITS_CHANGED:    ${{ needs.changed-services.outputs.habits_changed }}
           WORKOUTS_CHANGED:  ${{ needs.changed-services.outputs.workouts_changed }}
+          LEADERBOARD_CHANGED: ${{ needs.changed-services.outputs.leaderboard_changed }}
           INFRA_CHANGED:     ${{ needs.changed-services.outputs.infra_changed }}
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -347,7 +370,7 @@ jobs:
           key: ${{ secrets.SERVER_SSH_KEY }}
           # appleboy/ssh-action не пробрасывает env с раннера автоматически —
           # переменные надо явно перечислить в envs.
-          envs: AUTH_CHANGED,GATEWAY_CHANGED,PROFILES_CHANGED,EXERCISES_CHANGED,HABITS_CHANGED,WORKOUTS_CHANGED,INFRA_CHANGED
+          envs: AUTH_CHANGED,GATEWAY_CHANGED,PROFILES_CHANGED,EXERCISES_CHANGED,HABITS_CHANGED,WORKOUTS_CHANGED,LEADERBOARD_CHANGED,INFRA_CHANGED
           script: |
             set -e
 
@@ -394,7 +417,7 @@ jobs:
             # Validate .env files against .env.example before starting
             # containers. Catches missing variables early with a clear
             # error instead of a cryptic envconfig panic on startup.
-            for svc in auth gateway profiles exercises habits workouts; do
+            for svc in auth gateway profiles exercises habits workouts leaderboard; do
               if [ -f "$PROJECT_DIR/services/$svc/.env.example" ] && [ -f "$PROJECT_DIR/services/$svc/.env" ]; then
                 echo "→ Validating services/$svc/.env"
                 missing=$(comm -23 \
@@ -440,6 +463,9 @@ jobs:
               SERVICES="${SERVICES} workouts"
               echo "→ Running migrate-workouts"
               docker compose run --rm migrate-workouts
+            fi
+            if [ "${LEADERBOARD_CHANGED}" = "true" ]; then
+              SERVICES="${SERVICES} leaderboard"
             fi
 
             # Ранний выход, если нечего делать (не должно случаться —
@@ -512,7 +538,7 @@ jobs:
                 sys.exit("Prometheus targets API did not return success")
 
             targets = response["data"]["activeTargets"]
-            expected = {"auth", "gateway", "profiles", "exercises", "habits", "workouts"}
+            expected = {"auth", "gateway", "profiles", "exercises", "habits", "workouts", "leaderboard"}
             actual = {target["labels"].get("job") for target in targets}
             missing = expected - actual
             if missing:
@@ -524,7 +550,7 @@ jobs:
                 fi
 
                 if [ -z "$REPORT" ]; then
-                  echo "  ✅ all 6 services visible in Prometheus"
+                  echo "  ✅ all 7 services visible in Prometheus"
                   break
                 fi
 
@@ -544,11 +570,11 @@ jobs:
             # (например, на миграции) — образ в GHCR есть, а контейнера нет
             # или он в crash loop. Сначала миграция (идемпотентна), потом pull + up.
             echo "→ Converging services"
-            for svc in auth gateway profiles exercises habits workouts; do
+            for svc in auth gateway profiles exercises habits workouts leaderboard; do
               running=$(docker ps --filter "name=^${svc}-service$" --filter "status=running" --format '{{.Names}}')
               if [ -z "$running" ]; then
                 echo "  → ${svc}: not running, recovering"
-                if [ "$svc" != "gateway" ]; then
+                if [ "$svc" != "gateway" ] && [ "$svc" != "leaderboard" ]; then
                   echo "    Running migrate-${svc}"
                   docker compose run --rm "migrate-${svc}"
                 fi
