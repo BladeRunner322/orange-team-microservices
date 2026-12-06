@@ -19,8 +19,8 @@ import (
 	authhandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/auth"
 	exerciseshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/exercises"
 	habitshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/habits"
+	leaderboardhandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/leaderboard"
 	profileshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/profiles"
-	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/proxy"
 	workoutshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/workouts"
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/middleware"
 )
@@ -234,9 +234,9 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Delete("/workouts/{workoutId}/exercises/{exerciseId}", workoutshandlers.DeleteWorkoutExerciseHandler(workoutsClient))
 
 		// Leaderboard
-		r.Get("/leaderboard/daily", proxy.Handler)
-		r.Get("/leaderboard/weekly", proxy.Handler)
-		r.Get("/leaderboard/monthly", proxy.Handler)
+		r.Get("/leaderboard/daily", leaderboardhandlers.GetDailyHandler(leaderboardClient))
+		r.Get("/leaderboard/weekly", leaderboardhandlers.GetWeeklyHandler(leaderboardClient))
+		r.Get("/leaderboard/monthly", leaderboardhandlers.GetMonthlyHandler(leaderboardClient))
 	})
 
 	// 13. Admin-only маршруты (RBAC: role == admin)

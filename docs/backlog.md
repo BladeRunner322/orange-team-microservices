@@ -48,7 +48,7 @@ Workouts считает очки за период. Leaderboard обновляе
 | 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ✅ |
 | 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ✅ |
 | 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ✅ |
-| 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ⬜ |
+| 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ✅ |
 | 8c | Postman, проверка деплоя, актуализация README и закрытие задачи | `feat/leaderboard-gateway` | ⬜ |
 
 ## ⏭️ Следующее
