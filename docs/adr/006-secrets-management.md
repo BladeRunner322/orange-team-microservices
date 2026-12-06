@@ -213,7 +213,8 @@ attempted methods [none], no supported methods remain
 
 **Внедрено** (2026-10-06).
 
-- `.sops.yaml` с creation_rules для корневого и 4 сервисных `.env`.
+- В `.sops.yaml` три правила шифрования: для корневого `.env`,
+  для `services/<service>/.env` и для `scripts/rclone.conf`.
 - Задачи `sops:encrypt` и `sops:decrypt` принимают `TARGET=all` для всех файлов, имя сервиса для его `.env`, `root` для корневого `.env` или `rclone` для `scripts/rclone.conf`. Для редактирования зашифрованного файла есть `sops:edit`.
 - CD расшифровывает `.env.enc` на раннере и заливает `.env` на сервер через `scp-action`.
 - Приватный age-ключ — в GitHub Secrets (`SOPS_AGE_KEY`).
