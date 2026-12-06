@@ -20,7 +20,7 @@ fi
 # Полный порядок прогона. Setup всегда идёт первым — он пишет токены в env.
 # rate_limit в конце: он создаёт нагрузку на /login, остальным тестам это
 # не нужно, а после остальных он уже ничего не сломает.
-ALL=(setup auth profiles exercises habits workouts rate_limit)
+ALL=(setup auth profiles exercises habits workouts leaderboard rate_limit)
 
 # Если аргументы переданы — берём их, иначе весь набор.
 if [ "$#" -gt 0 ]; then
@@ -38,6 +38,21 @@ fi
 
 # Прогон по порядку.
 for name in "${ORDER[@]}"; do
+    if [ "$name" = "leaderboard" ]; then
+        echo "→ Ожидание готовности Leaderboard"
+        for attempt in $(seq 1 120); do
+            if docker compose --env-file .env -f infra/compose.app.yml \
+                exec -T leaderboard curl -fsS --max-time 1 \
+                http://127.0.0.1:8080/ready >/dev/null 2>&1; then
+                break
+            fi
+            if [ "$attempt" -eq 120 ]; then
+                echo "❌ Leaderboard не подготовил рейтинг" >&2
+                exit 1
+            fi
+            sleep 1
+        done
+    fi
     file="api/postman/${name}_collection.json"
 
     if [ ! -f "$file" ]; then
