@@ -19,17 +19,8 @@ type WorkoutsClient struct {
 	client workouts.WorkoutsServiceClient
 }
 
-// NewWorkoutsClient создаёт gRPC-клиент к сервису Workouts.
-//
-// Принимает готовый grpcclient.Config — bootstrap заполняет его
-// из конфигурации Gateway (адрес, TLS, таймаут, Circuit Breaker и Retry).
-//
-// Использует общий pkg/grpc/client для соединения:
-//   - единый TLS-режим (GRPC_CLIENT_TLS_MODE);
-//   - таймаут на каждый вызов;
-//   - Circuit Breaker (ADR-020);
-//   - Retry для методов чтения из списка в конфигурации;
-//   - автоматическая передача user_id из контекста в gRPC metadata.
+// NewWorkoutsClient создаёт gRPC-клиент сервиса Workouts
+// через общий пакет pkg/grpc/client с настройками из bootstrap.
 func NewWorkoutsClient(ctx context.Context, cfg grpcclient.Config) (*WorkoutsClient, error) {
 	conn, err := grpcclient.New(ctx, cfg)
 	if err != nil {

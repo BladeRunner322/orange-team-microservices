@@ -21,17 +21,8 @@ type HabitsClient struct {
 	client habits.HabitsServiceClient
 }
 
-// NewHabitsClient создаёт gRPC-клиент к Habits Service.
-//
-// Принимает готовый grpcclient.Config — bootstrap заполняет его
-// из config.Config Gateway (Target + TLSMode + Timeout + CB + Retry).
-//
-// Использует общий pkg/grpc/client для соединения:
-//   - единый TLS-режим (GRPC_CLIENT_TLS_MODE);
-//   - таймаут на каждый вызов;
-//   - Circuit Breaker (ADR-020);
-//   - Retry для read-only методов (whitelist в config);
-//   - автоматическое прокидывание user_id из context в metadata.
+// NewHabitsClient создаёт gRPC-клиент сервиса Habits
+// через общий пакет pkg/grpc/client с настройками из bootstrap.
 func NewHabitsClient(ctx context.Context, cfg grpcclient.Config) (*HabitsClient, error) {
 	conn, err := grpcclient.New(ctx, cfg)
 	if err != nil {
@@ -87,10 +78,8 @@ func (c *HabitsClient) GetCompletions(ctx context.Context, req *habits.GetComple
 	return c.client.GetCompletions(ctx, req)
 }
 
-// IsHealthy проверяет, что gRPC-соединение с Habits не в фатальном состоянии.
-//
-// Используется в /ready Gateway. Idle и Connecting считаются «здоровыми»,
-// потому что gRPC ленив: соединение открывается при первом RPC, а не при старте.
+// IsHealthy проверяет состояние gRPC-соединения для /ready Gateway.
+// Состояния Ready, Idle и Connecting проходят проверку.
 func (c *HabitsClient) IsHealthy(ctx context.Context) error {
 	if c.conn == nil {
 		return errors.New("habits connection is nil")

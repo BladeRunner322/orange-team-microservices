@@ -20,17 +20,8 @@ type ProfilesClient struct {
 	client profiles.ProfilesServiceClient
 }
 
-// NewProfilesClient создаёт gRPC-клиент к Profiles Service.
-//
-// Принимает готовый grpcclient.Config — bootstrap заполняет его
-// из config.Config Gateway (Target + TLSMode + Timeout + CB + Retry).
-//
-// Использует общий pkg/grpc/client для соединения:
-//   - единый TLS-режим (GRPC_CLIENT_TLS_MODE);
-//   - таймаут на каждый вызов;
-//   - Circuit Breaker (ADR-020);
-//   - Retry для read-only методов (whitelist в config);
-//   - автоматическое прокидывание user_id из context в metadata.
+// NewProfilesClient создаёт gRPC-клиент сервиса Profiles
+// через общий пакет pkg/grpc/client с настройками из bootstrap.
 func NewProfilesClient(ctx context.Context, cfg grpcclient.Config) (*ProfilesClient, error) {
 	conn, err := grpcclient.New(ctx, cfg)
 	if err != nil {
@@ -62,10 +53,8 @@ func (c *ProfilesClient) DeleteMyProfile(ctx context.Context) error {
 	return err
 }
 
-// IsHealthy проверяет, что gRPC-соединение с Profiles не в фатальном состоянии.
-//
-// Используется в /ready Gateway. Idle и Connecting считаются «здоровыми»,
-// потому что gRPC ленив: соединение открывается при первом RPC, а не при старте.
+// IsHealthy проверяет состояние gRPC-соединения для /ready Gateway.
+// Состояния Ready, Idle и Connecting проходят проверку.
 func (c *ProfilesClient) IsHealthy(ctx context.Context) error {
 	if c.conn == nil {
 		return errors.New("profiles connection is nil")
