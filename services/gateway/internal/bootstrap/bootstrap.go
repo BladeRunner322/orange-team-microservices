@@ -29,14 +29,15 @@ var _ middleware.Limiter = (*ratelimit.Limiter)(nil)
 
 // App объединяет все компоненты Gateway.
 type App struct {
-	httpServer      *http.Server
-	logger          *logger.Logger
-	authClient      *clients.AuthClient
-	profilesClient  *clients.ProfilesClient
-	exercisesClient *clients.ExercisesClient
-	habitsClient    *clients.HabitsClient
-	workoutsClient  *clients.WorkoutsClient
-	redisClient     *redis.Client
+	httpServer        *http.Server
+	logger            *logger.Logger
+	authClient        *clients.AuthClient
+	profilesClient    *clients.ProfilesClient
+	exercisesClient   *clients.ExercisesClient
+	habitsClient      *clients.HabitsClient
+	workoutsClient    *clients.WorkoutsClient
+	leaderboardClient *clients.LeaderboardClient
+	redisClient       *redis.Client
 }
 
 // New создаёт экземпляр App, собирает все зависимости.
@@ -116,6 +117,19 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		"retry_enabled", cfg.RetryEnabled,
 	)
 
+	// 4b. gRPC-клиент к сервису Leaderboard
+	leaderboardClient, err := clients.NewLeaderboardClient(ctx, buildGRPCConfig(cfg.LeaderboardGRPCAddr, cfg))
+	if err != nil {
+		return nil, fmt.Errorf("create leaderboard client: %w", err)
+	}
+	app.leaderboardClient = leaderboardClient
+	log.Info("leaderboard gRPC client created",
+		"addr", cfg.LeaderboardGRPCAddr,
+		"timeout", cfg.Timeout,
+		"cb_enabled", cfg.CBEnabled,
+		"retry_enabled", cfg.RetryEnabled,
+	)
+
 	// 5. Redis-клиент для rate limiting
 	redisClient, err := redis.NewClient(ctx, redis.Config{
 		Addr:     cfg.RedisAddr,
@@ -144,12 +158,13 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 
 	// 8. Readiness checks (Redis + gRPC-клиенты)
 	readinessChecks := map[string]health.Check{
-		"redis":     health.RedisCheck(redisClient),
-		"auth":      authClient.IsHealthy,
-		"profiles":  profilesClient.IsHealthy,
-		"exercises": exercisesClient.IsHealthy,
-		"habits":    habitsClient.IsHealthy,
-		"workouts":  workoutsClient.IsHealthy,
+		"redis":       health.RedisCheck(redisClient),
+		"auth":        authClient.IsHealthy,
+		"profiles":    profilesClient.IsHealthy,
+		"exercises":   exercisesClient.IsHealthy,
+		"habits":      habitsClient.IsHealthy,
+		"workouts":    workoutsClient.IsHealthy,
+		"leaderboard": leaderboardClient.IsHealthy,
 	}
 
 	// 9. Роутер
@@ -282,6 +297,10 @@ func (a *App) Close() {
 
 	if a.workoutsClient != nil {
 		a.workoutsClient.Close()
+	}
+
+	if a.leaderboardClient != nil {
+		a.leaderboardClient.Close()
 	}
 
 	if a.redisClient != nil {

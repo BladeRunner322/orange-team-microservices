@@ -24,13 +24,14 @@ type RateLimitConfig struct {
 }
 
 type Config struct {
-	HTTPPort          string        `envconfig:"GATEWAY_HTTP_PORT" default:":8081"`
-	AuthGRPCAddr      string        `envconfig:"AUTH_GRPC_ADDR" required:"true"`
-	ProfilesGRPCAddr  string        `envconfig:"PROFILES_GRPC_ADDR" required:"true"`
-	ExercisesGRPCAddr string        `envconfig:"EXERCISES_GRPC_ADDR" required:"true"`
-	HabitsGRPCAddr    string        `envconfig:"HABITS_GRPC_ADDR" required:"true"`
-	WorkoutsGRPCAddr  string        `envconfig:"WORKOUTS_GRPC_ADDR" required:"true"`
-	Timeout           time.Duration `envconfig:"GATEWAY_TIMEOUT" default:"10s"`
+	HTTPPort            string        `envconfig:"GATEWAY_HTTP_PORT" default:":8081"`
+	AuthGRPCAddr        string        `envconfig:"AUTH_GRPC_ADDR" required:"true"`
+	ProfilesGRPCAddr    string        `envconfig:"PROFILES_GRPC_ADDR" required:"true"`
+	ExercisesGRPCAddr   string        `envconfig:"EXERCISES_GRPC_ADDR" required:"true"`
+	HabitsGRPCAddr      string        `envconfig:"HABITS_GRPC_ADDR" required:"true"`
+	WorkoutsGRPCAddr    string        `envconfig:"WORKOUTS_GRPC_ADDR" required:"true"`
+	LeaderboardGRPCAddr string        `envconfig:"LEADERBOARD_GRPC_ADDR" required:"true"`
+	Timeout             time.Duration `envconfig:"GATEWAY_TIMEOUT" default:"10s"`
 
 	// GRPCClientTLSMode — режим TLS для исходящих gRPC-соединений
 	// к Auth, Profiles, Exercises, Habits и Workouts.
