@@ -150,7 +150,6 @@ jobs:
             infra:
               - infra/**
               - .github/workflows/ci-cd.yml
-              - Taskfile.yml
 
       - name: Compute outputs
         id: compute
