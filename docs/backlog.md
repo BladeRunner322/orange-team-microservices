@@ -21,36 +21,12 @@
 | Exercises | ✅ | [ADR-008](adr/008-exercise-lifecycle.md) |
 | Habits | ✅ | [ADR-023](adr/023-habits.md) |
 | Workouts | ✅ | [ADR-025](adr/025-workouts.md) |
-| Leaderboard | 🚧 | [ADR-026](adr/026-leaderboard.md) |
+| Leaderboard | ✅ | [ADR-026](adr/026-leaderboard.md) |
 | Notification | ⬜ | [ADR-024](adr/024-kafka-notification.md) |
 
 ## 🚧 В работе
 
-### Leaderboard (ADR-026)
-
-Workouts считает очки за период. Leaderboard обновляет готовые топы по расписанию и отдаёт их через Gateway. Правила рейтинга и зависимости описаны в [ADR-026](adr/026-leaderboard.md).
-
-| Шаг | Что | Ветка | Статус |
-|---|---|---|---|
-| 1 | ADR-026, индекс ADR и план в backlog | `docs/adr-026-leaderboard` | ✅ |
-| 2 | Запускаемый скелет: main, конфигурация, bootstrap, gRPC, health-проверка, Dockerfile и `.env.example` | `feat/leaderboard-skeleton` | ✅ |
-| 3a | Domain: периоды UTC, строка рейтинга, готовый топ | `feat/leaderboard-domain` | ✅ |
-| 3b | Domain: unit-тесты границ дня, недели, месяца и года | `feat/leaderboard-domain` | ✅ |
-| 4a | Use cases: чтение готового топа, обновление одного периода, порт источника очков | `feat/leaderboard-usecases` | ✅ |
-| 4b | Use cases: моки, тесты пустого топа, сбоя обновления и смены периода | `feat/leaderboard-usecases` | ✅ |
-| 5a | Workouts: SQL для суммирования очков за период, сортировки и лимита | `feat/workouts-period-ranking` | ✅ |
-| 5b | Workouts: интеграционные тесты SQL, включая границы периода, фильтрацию, равные очки и лимит | `feat/workouts-period-ranking` | ✅ |
-| 5c | Workouts: юзкейс `GetTopScores`, валидация периода и лимита, мок и unit-тесты | `feat/workouts-period-ranking` | ✅ |
-| 5d | Workouts: внутренний gRPC-метод, мапперы, проверка параметров protobuf и внутренний доступ по ADR-016 | `feat/workouts-period-ranking` | ✅ |
-| 6a | Leaderboard: gRPC-клиент Workouts и потокобезопасное хранилище топов в памяти | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
-| 6b | Leaderboard: воркер, немедленная загрузка, таймауты и остановка по контексту | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
-| 6c | Leaderboard: рабочие gRPC-обработчики, мапперы и подключение клиента Workouts и воркера в bootstrap | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
-| 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ✅ |
-| 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ✅ |
-| 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ✅ |
-| 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ✅ |
-| 8c | Postman: коллекция Leaderboard, холодный прогон и актуализация README | `feat/leaderboard-gateway` | ✅ |
-| 9 | Проверка деплоя и трёх HTTP-маршрутов на сервере, закрытие задачи Leaderboard | `docs/complete-leaderboard` | ⬜ |
+Текущих задач нет.
 
 ## ⏭️ Следующее
 
