@@ -49,7 +49,8 @@ Workouts считает очки за период. Leaderboard обновляе
 | 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ✅ |
 | 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ✅ |
 | 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ✅ |
-| 8c | Postman, проверка деплоя, актуализация README и закрытие задачи | `feat/leaderboard-gateway` | ⬜ |
+| 8c | Postman: коллекция Leaderboard, холодный прогон и актуализация README | `feat/leaderboard-gateway` | ✅ |
+| 9 | Проверка деплоя и трёх HTTP-маршрутов на сервере, закрытие задачи Leaderboard | `docs/complete-leaderboard` | ⬜ |
 
 ## ⏭️ Следующее
 
