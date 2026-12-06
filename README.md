@@ -1585,7 +1585,7 @@ docker logs caddy --tail 50
 1. Купить домен у регистратора.
 2. Настроить A-запись на `136.234.4.93`.
 3. Поменять `DOMAIN=` в `.env` на новый домен.
-4. `task sops:encrypt`, закоммитить, задеплоить.
+4. Выполнить `task sops:encrypt TARGET=root`, закоммитить и задеплоить.
 
 Caddy автоматически выпустит новый сертификат, старый перестанет использоваться.
 
@@ -1849,9 +1849,14 @@ orange-team-microservices/
 **Ручные команды (для локальной настройки):**
 
 ```bash
-task sops:encrypt   # .env → .env.enc (все 6 файлов)
-task sops:decrypt   # .env.enc → .env (например, на новой машине)
+task sops:encrypt TARGET=all
+task sops:decrypt TARGET=all
+task sops:encrypt TARGET=gateway
+task sops:decrypt TARGET=gateway
 ```
+
+`TARGET=all` обрабатывает корневой и сервисные `.env`, а также `scripts/rclone.conf`.
+Для одного файла укажите имя сервиса, `root` для корневого `.env` или `rclone` для `scripts/rclone.conf`.
 
 > ⚠️ **Приватный age-ключ** хранится в GitHub Secrets (`SOPS_AGE_KEY`) и локально. Если он утечёт — все `.env.enc` скомпрометированы. См. [ADR-006](docs/adr/006-secrets-management.md).
 

@@ -74,7 +74,7 @@ tasks:
       - |
         set -e
         if [ ! -f .env ]; then
-          echo "❌ .env not found. Run: task sops:decrypt" >&2
+          echo "❌ .env not found. Run: task sops:decrypt TARGET=all" >&2
           exit 1
         fi
         if [ ! -x api/postman/run.sh ]; then
@@ -165,30 +165,82 @@ tasks:
   # ============================================================
 
   sops:encrypt:
-    desc: Encrypt all .env and rclone.conf files (SOPS + age)
+    desc: Зашифровать файлы по TARGET
+    env:
+      SOPS_TARGET: '{{.TARGET}}'
     cmds:
-      - sops --encrypt --input-type dotenv --filename-override .env .env > .env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/auth/.env services/auth/.env > services/auth/.env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/gateway/.env services/gateway/.env > services/gateway/.env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/profiles/.env services/profiles/.env > services/profiles/.env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/exercises/.env services/exercises/.env > services/exercises/.env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/habits/.env services/habits/.env > services/habits/.env.enc
-      - sops --encrypt --input-type dotenv --filename-override services/workouts/.env services/workouts/.env > services/workouts/.env.enc
-      - sops --encrypt --input-type binary --filename-override scripts/rclone.conf scripts/rclone.conf > scripts/rclone.conf.enc
-      - sops --encrypt --input-type dotenv --filename-override services/leaderboard/.env services/leaderboard/.env > services/leaderboard/.env.enc
+      - |
+        set -eu
+
+        if [ "$SOPS_TARGET" = "all" ]; then
+          set -- root auth gateway profiles exercises habits workouts leaderboard rclone
+        else
+          set -- "$SOPS_TARGET"
+        fi
+
+        for target in "$@"; do
+          file_type=dotenv
+          case "$target" in
+            root) file=.env ;;
+            auth|gateway|profiles|exercises|habits|workouts|leaderboard)
+              file="services/$target/.env"
+              ;;
+            rclone)
+              file=scripts/rclone.conf
+              file_type=binary
+              ;;
+            *)
+              echo "Укажи TARGET: all, root, имя сервиса или rclone." >&2
+              exit 1
+              ;;
+          esac
+
+          tmp=$(mktemp "$file.enc.tmp.XXXXXX")
+          trap 'rm -f -- "$tmp"' EXIT
+          sops --encrypt --input-type "$file_type" \
+            --filename-override "$file" "$file" > "$tmp"
+          mv -- "$tmp" "$file.enc"
+          trap - EXIT
+        done
 
   sops:decrypt:
-    desc: Decrypt all .enc files to plain
+    desc: Расшифровать файлы по TARGET
+    env:
+      SOPS_TARGET: '{{.TARGET}}'
     cmds:
-      - sops --decrypt --input-type dotenv --filename-override .env .env.enc > .env
-      - sops --decrypt --input-type dotenv --filename-override services/auth/.env services/auth/.env.enc > services/auth/.env
-      - sops --decrypt --input-type dotenv --filename-override services/gateway/.env services/gateway/.env.enc > services/gateway/.env
-      - sops --decrypt --input-type dotenv --filename-override services/profiles/.env services/profiles/.env.enc > services/profiles/.env
-      - sops --decrypt --input-type dotenv --filename-override services/exercises/.env services/exercises/.env.enc > services/exercises/.env
-      - sops --decrypt --input-type dotenv --filename-override services/habits/.env services/habits/.env.enc > services/habits/.env
-      - sops --decrypt --input-type dotenv --filename-override services/workouts/.env services/workouts/.env.enc > services/workouts/.env
-      - sops --decrypt --input-type binary --filename-override scripts/rclone.conf scripts/rclone.conf.enc > scripts/rclone.conf
-      - sops --decrypt --input-type dotenv --filename-override services/leaderboard/.env services/leaderboard/.env.enc > services/leaderboard/.env
+      - |
+        set -eu
+
+        if [ "$SOPS_TARGET" = "all" ]; then
+          set -- root auth gateway profiles exercises habits workouts leaderboard rclone
+        else
+          set -- "$SOPS_TARGET"
+        fi
+
+        for target in "$@"; do
+          file_type=dotenv
+          case "$target" in
+            root) file=.env ;;
+            auth|gateway|profiles|exercises|habits|workouts|leaderboard)
+              file="services/$target/.env"
+              ;;
+            rclone)
+              file=scripts/rclone.conf
+              file_type=binary
+              ;;
+            *)
+              echo "Укажи TARGET: all, root, имя сервиса или rclone." >&2
+              exit 1
+              ;;
+          esac
+
+          tmp=$(mktemp "$file.tmp.XXXXXX")
+          trap 'rm -f -- "$tmp"' EXIT
+          sops --decrypt --input-type "$file_type" \
+            --filename-override "$file" "$file.enc" > "$tmp"
+          mv -- "$tmp" "$file"
+          trap - EXIT
+        done
 
   secrets:generate:
     desc: Generate secrets files for local containers from .env
