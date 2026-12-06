@@ -149,6 +149,7 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		"profiles":  profilesClient.IsHealthy,
 		"exercises": exercisesClient.IsHealthy,
 		"habits":    habitsClient.IsHealthy,
+		"workouts":  workoutsClient.IsHealthy,
 	}
 
 	// 9. Роутер

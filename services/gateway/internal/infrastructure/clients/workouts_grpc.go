@@ -2,9 +2,11 @@ package clients
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
 
 	"github.com/BladeRunner322/orange-team-microservices/internal/gen/api/workouts"
 	grpcclient "github.com/BladeRunner322/orange-team-microservices/pkg/grpc/client"
@@ -83,6 +85,22 @@ func (c *WorkoutsClient) DeleteWorkoutExercise(ctx context.Context, req *workout
 // GetUserScore возвращает суммарный балл за тренировки текущего пользователя.
 func (c *WorkoutsClient) GetUserScore(ctx context.Context) (*workouts.GetUserScoreResponse, error) {
 	return c.client.GetUserScore(ctx, &workouts.GetUserScoreRequest{})
+}
+
+// IsHealthy проверяет состояние gRPC-соединения для /ready Gateway.
+// Состояния Ready, Idle и Connecting проходят проверку.
+func (c *WorkoutsClient) IsHealthy(ctx context.Context) error {
+	if c.conn == nil {
+		return errors.New("workouts connection is nil")
+	}
+
+	state := c.conn.GetState()
+	switch state {
+	case connectivity.Ready, connectivity.Idle, connectivity.Connecting:
+		return nil
+	default:
+		return fmt.Errorf("workouts connection state: %s", state)
+	}
 }
 
 // Close закрывает gRPC-соединение.
