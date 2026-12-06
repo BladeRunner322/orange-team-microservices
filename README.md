@@ -11,6 +11,8 @@
 - [Быстрый старт](#быстрый-старт)
 - [Структура проекта](#структура-проекта)
 - [Полная архитектура микросервисного приложения](#полная-архитектура-микросервисного-приложения)
+  - [Что реализовано сейчас](#что-реализовано-сейчас)
+  - [Целевая архитектура](#целевая-архитектура)
 - [Инфраструктурные компоненты](#инфраструктурные-компоненты)
 - [Сводная таблица портов](#сводная-таблица-портов)
   - [Логика смещения портов](#логика-смещения-портов)
@@ -24,6 +26,7 @@
   - [Exercises (упражнения)](#exercises-упражнения)
   - [Habits (трекер привычек)](#habits-трекер-привычек)
   - [Workouts (тренировки)](#workouts-тренировки)
+  - [Leaderboard (рейтинг)](#leaderboard-рейтинг)
   - [Gateway (API Gateway)](#gateway-api-gateway)
   - [Refresh tokens flow](#refresh-tokens-flow)
   - [Rate Limiting flow](#rate-limiting-flow)
@@ -35,6 +38,7 @@
 - [Мониторинг и логирование](#мониторинг-и-логирование)
 - [Бэкапы](#бэкапы)
 - [Тестирование](#тестирование)
+  - [Postman-коллекции](#postman-коллекции)
 - [Управление миграциями](#управление-миграциями)
 - [Переменные окружения](#переменные-окружения)
 - [Architecture Decision Records](#architecture-decision-records)
@@ -84,7 +88,7 @@ cd orange-team-microservices
 ```
 2. Настройте переменные окружения
 
-В проекте **семь файлов `.env`** — по одному на каждый контекст:
+В проекте **восемь файлов `.env`** — по одному на каждый контекст:
 
 - **Корневой `.env`** — порты для `docker-compose` и Grafana.
 - **`services/auth/.env`** — переменные Auth Service.
@@ -128,6 +132,7 @@ cp services/leaderboard/.env.example services/leaderboard/.env
 - `EXERCISES_GRPC_ADDR` — адрес Exercises Service (по умолчанию `exercises-service:50053`)
 - `HABITS_GRPC_ADDR` — адрес Habits Service (по умолчанию `habits-service:50054`)
 - `WORKOUTS_GRPC_ADDR` — адрес Workouts Service в Docker (`workouts-service:50055`)
+- `LEADERBOARD_GRPC_ADDR` — адрес Leaderboard Service в Docker (`leaderboard-service:50056`)
 - `GRPC_CLIENT_TLS_MODE` — режим TLS для исходящих gRPC-соединений (`disabled` / `insecure` / `verify`). По умолчанию `insecure` — для self-signed сертификатов в dev/staging.
 - `REDIS_PASSWORD` — пароль для Redis (rate limiting, можно тот же или отдельный)
 - `TRUSTED_PROXIES` — CIDR-список доверенных прокси через запятую. **В проде обязательно.** Если пусто, `X-Forwarded-For` игнорируется, и IP клиента берётся из `RemoteAddr` — а там в проде всегда IP Caddy, а не клиента. Следствие: rate limit по IP (`/refresh` — 20/мин) становится общим для всех клиентов сразу. В docker-стеке проекта значение — subnet docker-сети: `docker network inspect orange-team-microservices_default | grep Subnet`, обычно `172.18.0.0/16`. См. [ADR-016](docs/adr/016-network-security.md).
@@ -148,7 +153,7 @@ cp services/leaderboard/.env.example services/leaderboard/.env
 
 - `POSTGRES_PASSWORD` — пароль для PostgreSQL
 
-> ⚠️ Все семь `.env` добавлены в `.gitignore` и **не коммитятся** в репозиторий. Секреты хранятся только локально.
+> ⚠️ Все восемь `.env` добавлены в `.gitignore` и **не коммитятся** в репозиторий. Секреты хранятся только локально.
 
 3. Сгенерируйте TLS-сертификаты для разработки
 
@@ -186,6 +191,7 @@ task docker-up
 - Exercises-сервис (gRPC, порт 50053)
 - Habits-сервис (gRPC, порт 50054)
 - Workouts-сервис (gRPC, порт 50055)
+- Leaderboard-сервис (gRPC, порт 50056), запускается после готовности Workouts
 - Gateway-сервис (HTTP, порт 8081)
 - Мониторинг (Prometheus, Grafana, Loki, Promtail)
 
@@ -314,6 +320,7 @@ orange-team-microservices/
 │       ├── exercises_collection.json # Exercises: CRUD + RBAC
 │       ├── habits_collection.json    # Habits: CRUD + отметки + стрики
 │       ├── workouts_collection.json  # Workouts: тренировки, упражнения и баллы
+│       ├── leaderboard_collection.json  # Leaderboard: топы за день, неделю и месяц
 │       └── rate_limit_collection.json # Rate limiting (самодостаточный)
 │
 ├── internal/
@@ -351,10 +358,10 @@ orange-team-microservices/
 │   │   │   ├── application/
 │   │   │   │   └── ports/            # интерфейсы клиентов (AuthClientInterface, ProfilesClientInterface)
 │   │   │   ├── infrastructure/
-│   │   │   │   └── clients/          # реализация gRPC-клиентов Auth и Profiles
+│   │   │   │   └── clients/          # gRPC-клиенты сервисов, включая Leaderboard
 │   │   │   └── interfaces/
 │   │   │       └── http/             # HTTP-слой
-│   │   │           ├── handlers/     # хендлеры по подпакетам: auth/, profiles/, exercises/, proxy/
+│   │   │           ├── handlers/     # хендлеры по подпакетам: auth/, profiles/, exercises/, habits/, workouts/, leaderboard/
 │   │   │           ├── middleware/   # аутентификация, RBAC, rate limit, логирование, request_id
 │   │   │           └── httputil/     # утилиты (SendJSON, SendError, GrpcErrorToHTTP)
 │   │   ├── .env.example              # шаблон переменных Gateway Service
@@ -454,8 +461,25 @@ orange-team-microservices/
 │   │   ├── .env.enc                  # зашифрованный .env (SOPS + age)
 │   │   └── Dockerfile
 │   │
-│   ├── leaderboard/                  # 📋 В ПЛАНЕ (не реализован)
-│   │   └── ... (аналогично)
+│   ├── leaderboard/                  # ✅ ГОТОВ — Leaderboard Service (рейтинг)
+│   │   ├── cmd/                      # точка входа (main.go)
+│   │   ├── config/                   # конфигурация (envconfig)
+│   │   ├── internal/
+│   │   │   ├── bootstrap/            # сборка зависимостей приложения
+│   │   │   ├── domain/               # периоды, рейтинг и строки рейтинга
+│   │   │   ├── application/
+│   │   │   │   ├── ports/            # порт Workouts и хранилища топов
+│   │   │   │   └── usecases/         # чтение и обновление топов
+│   │   │   ├── infrastructure/
+│   │   │   │   ├── clients/          # gRPC-клиент Workouts
+│   │   │   │   ├── memory_repo/      # снимки топов в памяти
+│   │   │   │   └── worker/           # обновление по расписанию
+│   │   │   └── interfaces/
+│   │   │       └── leaderboardgrpc/   # gRPC-сервер
+│   │   ├── .env.example              # шаблон переменных Leaderboard Service
+│   │   ├── .env.enc                  # зашифрованный .env (SOPS + age)
+│   │   └── Dockerfile
+│   │
 │   └── notification/                 # 📋 В ПЛАНЕ (не реализован)
 │
 ├── docs/                             # Документация
@@ -486,7 +510,8 @@ orange-team-microservices/
 │       ├── 022-testing-strategy.md
 │       ├── 023-habits.md
 │       ├── 024-kafka-notification.md
-│       └── 025-workouts.md
+│       ├── 025-workouts.md
+│       └── 026-leaderboard.md
 │
 ├── scripts/                          # скрипты (бэкапы, вспомогательное)
 │   ├── backup-db.sh                  # дамп БД + выгрузка в S3
@@ -515,7 +540,7 @@ orange-team-microservices/
 ├── logs/                             # файлы логов (в .gitignore)
 │
 ├── infra/                            # инфраструктура (docker, monitoring, networking)
-│   ├── compose.app.yml               # сервисы приложения (6 + БД + Redis + migrate)
+│   ├── compose.app.yml               # сервисы приложения (7 + БД + Redis + migrate)
 │   ├── compose.infra.yml             # инфраструктура (Caddy, мониторинг, логи)
 │   ├── Caddyfile                     # конфиг Caddy (HTTPS-терминация)
 │   ├── prometheus.yml                # конфигурация Prometheus
@@ -531,7 +556,8 @@ orange-team-microservices/
 │   ├── profiles.yml
 │   ├── exercises.yml
 │   ├── habits.yml
-│   └── workouts.yml
+│   ├── workouts.yml
+│   └── leaderboard.yml
 ├── go.mod
 ├── go.sum
 ├── AGENTS.md                         # правила работы Codex в репозитории
@@ -541,118 +567,127 @@ orange-team-microservices/
 
 ### Что реализовано сейчас
 
-Работают шесть сервисов: **Auth**, **Gateway**, **Profiles**, **Exercises**, **Habits** и **Workouts**. Leaderboard и Notification запланированы.
+Работают семь сервисов: **Auth**, **Gateway**, **Profiles**, **Exercises**, **Habits**, **Workouts** и **Leaderboard**. Notification запланирован.
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                          КЛИЕНТЫ (Внешние)                                 │
-│                    Браузер / Мобильное приложение                          │
-└────────────────────────────────┬───────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                          КЛИЕНТЫ (Внешние)                                    │
+│                    Браузер / Мобильное приложение                             │
+└────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTPS (443)
                                  ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                      CADDY  (✅ ГОТОВ)                                     │
-│                    (TLS-терминация + reverse proxy)                        │
-│                                                                            │
-│  • Слушает 80 (redirect) и 443 (HTTPS)                                     │
-│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                │
-│  • Проксирует в gateway:8081 внутри docker-сети                            │
-└────────────────────────────────┬───────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                      CADDY  (✅ ГОТОВ)                                        │
+│                    (TLS-терминация + reverse proxy)                           │
+│                                                                               │
+│  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
+│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
+│  • Проксирует в gateway:8081 внутри docker-сети                               │
+└────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTP (внутри docker-сети)
                                  ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         API GATEWAY  (✅ ГОТОВ)                            │
-│                    (HTTP → gRPC прокси)                                    │
-│                                                                            │
-│  • Принимает HTTP-запросы от клиентов                                      │
-│  • Проверяет JWT через Auth.ValidateToken                                  │
-│  • RBAC: читает role из токена, RequireRole("admin") на POST /exercises    │
-│  • Rate limiting (Token Bucket на Redis)                                   │
-│  • Проксирует публичные запросы в Auth (register/login/refresh/logout)     │
-│  • GET /users/me объединяет профиль и балл за тренировки                   │
-│  • Проксирует /exercises в Exercises (чтение — user, мутации — admin)      │
-│  • Проксирует /habits в Habits (чтение и мутации — user)                   │
-│  • Проксирует /workouts в Workouts                                         │
-│  • Leaderboard — заглушки 501                                              │
-│  • Логирует запросы, собирает метрики                                      │
-└──────────────┬─────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                         API GATEWAY  (✅ ГОТОВ)                               │
+│                    (HTTP → gRPC прокси)                                       │
+│                                                                               │
+│  • Принимает HTTP-запросы от клиентов                                         │
+│  • Проверяет JWT через Auth.ValidateToken                                     │
+│  • RBAC: читает role из токена, RequireRole("admin") на POST /exercises       │
+│  • Rate limiting (Token Bucket на Redis)                                      │
+│  • Проксирует публичные запросы в Auth (register/login/refresh/logout)        │
+│  • GET /users/me объединяет профиль и балл за тренировки                      │
+│  • Проксирует /exercises в Exercises (чтение — user, мутации — admin)         │
+│  • Проксирует /habits в Habits (чтение и мутации — user)                      │
+│  • Проксирует /workouts в Workouts                                            │
+│  • Проксирует /leaderboard в Leaderboard                                      │
+│  • Логирует запросы, собирает метрики                                         │
+└──────────────┬────────────────────────────────────────────────────────────────┘
                │ gRPC
                ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                       AUTH SERVICE  (✅ ГОТОВ)                             │
-│                                                                            │
-│  gRPC-методы:                                                              │
-│  • Register, Login, ValidateToken, RefreshToken, Logout                    │
-│                                                                            │
-│  • JWT (HS256) с claims: user_id, role (user|admin)                        │
-│  • Refresh-токены в Redis с rotation                                       │
-│  • RBAC: роль хранится в auth.users, кладётся в токен при логине/refresh   │
-│  • БД: auth_db (PostgreSQL) + Redis (refresh)                              │
-│  • Порт: :50051                                                            │
-│  • HTTP: /health, /ready, /metrics (:8080)                                 │
-└────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                       AUTH SERVICE  (✅ ГОТОВ)                                │
+│                                                                               │
+│  gRPC-методы:                                                                 │
+│  • Register, Login, ValidateToken, RefreshToken, Logout                       │
+│                                                                               │
+│  • JWT (HS256) с claims: user_id, role (user|admin)                           │
+│  • Refresh-токены в Redis с rotation                                          │
+│  • RBAC: роль хранится в auth.users, кладётся в токен при логине/refresh      │
+│  • БД: auth_db (PostgreSQL) + Redis (refresh)                                 │
+│  • Порт: :50051                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────────────────────────────────────────────────────┐
-│                      PROFILES SERVICE  (✅ ГОТОВ)                          │
-│                                                                            │
-│  gRPC-методы:                                                              │
-│  • GetMyProfile, GetProfile, PatchMyProfile, DeleteMyProfile               │
-│                                                                            │
-│  • Владеет профилем пользователя (sex, weight, height, birth_date)         │
-│  • Lazy-create: пустая запись создаётся при первом чтении (см. ADR-001)    │
-│  • profile_completed = все 4 поля заполнены                                │
-│  • user_id из gRPC metadata (ставит Gateway) или из тела запроса           │
-│    для GetProfile (внутренний вызов других сервисов)                       │
-│  • БД: profiles_db (PostgreSQL)                                            │
-│  • Порт: :50052                                                            │
-│  • HTTP: /health, /ready, /metrics (:8080)                                 │
-└────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                      PROFILES SERVICE  (✅ ГОТОВ)                             │
+│                                                                               │
+│  gRPC-методы:                                                                 │
+│  • GetMyProfile, GetProfile, PatchMyProfile, DeleteMyProfile                  │
+│                                                                               │
+│  • Владеет профилем пользователя (sex, weight, height, birth_date)            │
+│  • Lazy-create: пустая запись создаётся при первом чтении (см. ADR-001)       │
+│  • profile_completed = все 4 поля заполнены                                   │
+│  • user_id из gRPC metadata (ставит Gateway) или из тела запроса              │
+│    для GetProfile (внутренний вызов других сервисов)                          │
+│  • БД: profiles_db (PostgreSQL)                                               │
+│  • Порт: :50052                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────────────────────────────────────────────────────┐
-│                     EXERCISES SERVICE  (✅ ГОТОВ)                          │
-│                                                                            │
-│  gRPC-методы:                                                              │
-│  • CreateExercise, GetExercise, GetExercises, PatchExercise, DeleteExercise│
-│                                                                            │
-│  • Справочник упражнений (name, description, difficulty, type)             │
-│  • type immutable, difficulty — snapshot (ADR-008)                         │
-│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)        │
-│  • RBAC: чтение — все авторизованные, мутации — admin-only                 │
-│  • БД: exercises_db (PostgreSQL)                                           │
-│  • Порт: :50053                                                            │
-│  • HTTP: /health, /ready, /metrics (:8080)                                 │
-└────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                     EXERCISES SERVICE  (✅ ГОТОВ)                             │
+│                                                                               │
+│  gRPC-методы:                                                                 │
+│  • CreateExercise, GetExercise, GetExercises, PatchExercise, DeleteExercise   │
+│                                                                               │
+│  • Справочник упражнений (name, description, difficulty, type)                │
+│  • type immutable, difficulty — snapshot (ADR-008)                            │
+│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)           │
+│  • RBAC: чтение — все авторизованные, мутации — admin-only                    │
+│  • БД: exercises_db (PostgreSQL)                                              │
+│  • Порт: :50053                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────────────────────────────────────────────────────┐
-│                      HABITS SERVICE  (✅ ГОТОВ)                            │
-│                                                                            │
-│  gRPC-методы:                                                              │
-│  • CreateHabit, GetHabit, GetHabits, PatchHabit, DeleteHabit               │
-│  • CompleteHabit, UncompleteHabit, GetCompletions                          │
-│                                                                            │
-│  • Личный трекер привычек (ежедневные, без расписаний в MVP)               │
-│  • Стрик вычисляется на лету — не хранится (ADR-023)                       │
-│  • Отметки/снятия — только сегодня и до 7 дней назад                       │
-│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)        │
-│  • БД: habits_db (PostgreSQL)                                              │
-│  • Порт: :50054                                                            │
-│  • HTTP: /health, /ready, /metrics (:8080)                                 │
-└────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                      HABITS SERVICE  (✅ ГОТОВ)                               │
+│                                                                               │
+│  gRPC-методы:                                                                 │
+│  • CreateHabit, GetHabit, GetHabits, PatchHabit, DeleteHabit                  │
+│  • CompleteHabit, UncompleteHabit, GetCompletions                             │
+│                                                                               │
+│  • Личный трекер привычек (ежедневные, без расписаний в MVP)                  │
+│  • Стрик вычисляется на лету — не хранится (ADR-023)                          │
+│  • Отметки/снятия — только сегодня и до 7 дней назад                          │
+│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)           │
+│  • БД: habits_db (PostgreSQL)                                                 │
+│  • Порт: :50054                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────────────────────────────────────────────────────┐
-│                       WORKOUTS SERVICE  (✅ ГОТОВ)                          │
-│                                                                            │
-│  gRPC-методы:                                                              │
-│  • CreateWorkout, GetWorkout, GetWorkouts, PatchWorkout, DeleteWorkout     │
-│  • CreateWorkoutExercise, GetWorkoutExercises, PatchWorkoutExercise        │
-│  • DeleteWorkoutExercise, GetUserScore                                     │
-│                                                                            │
-│  • Тренировки и упражнения внутри тренировок (ADR-025)                     │
-│  • Получает данные профиля и справочника упражнений по gRPC                │
-│  • БД: workouts_db (PostgreSQL)                                            │
-│  • Порт: :50055                                                            │
-│  • HTTP: /health, /ready, /metrics (:8080)                                 │
-└────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                       WORKOUTS SERVICE  (✅ ГОТОВ)                            │
+│                                                                               │
+│  gRPC-методы:                                                                 │
+│  • CreateWorkout, GetWorkout, GetWorkouts, PatchWorkout, DeleteWorkout        │
+│  • CreateWorkoutExercise, GetWorkoutExercises, PatchWorkoutExercise           │
+│  • DeleteWorkoutExercise, GetUserScore, GetTopScores                          │
+│                                                                               │
+│  • Тренировки и упражнения внутри тренировок (ADR-025)                        │
+│  • Получает данные профиля и справочника упражнений по gRPC                   │
+│  • БД: workouts_db (PostgreSQL)                                               │
+│  • Порт: :50055                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                       LEADERBOARD SERVICE  (✅ ГОТОВ)                         │
+│                                                                               │
+│  • GetDaily, GetWeekly, GetMonthly                                            │
+│  • Воркер → Workouts.GetTopScores (gRPC), снимки топов в памяти               │
+│  • Порт: :50056                                                               │
+│  • HTTP: /health, /ready, /metrics (:8080)                                    │
+└───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Целевая архитектура
@@ -660,127 +695,127 @@ orange-team-microservices/
 (Статусы: ✅ — реализован, 📋 — в плане. Описана полная архитектура проекта — то, к чему идём.)
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                          КЛИЕНТЫ (Внешние)                                 │
-│                    Браузер / Мобильное приложение                          │
-└────────────────────────────────┬───────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                          КЛИЕНТЫ (Внешние)                                    │
+│                    Браузер / Мобильное приложение                             │
+└────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTPS (443)
                                  ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                      CADDY  (✅ ГОТОВ)                                     │
-│                    (TLS-терминация + reverse proxy)                        │
-│                                                                            │
-│  • Слушает 80 (redirect) и 443 (HTTPS)                                     │
-│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                │
-│  • Проксирует в gateway:8081 внутри docker-сети                            │
-└────────────────────────────────┬───────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                      CADDY  (✅ ГОТОВ)                                        │
+│                    (TLS-терминация + reverse proxy)                           │
+│                                                                               │
+│  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
+│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
+│  • Проксирует в gateway:8081 внутри docker-сети                               │
+└────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTP (внутри docker-сети)
                                  ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         API GATEWAY                                        │
-│                    (HTTP → gRPC прокси)                                    │
-│                                                                            │
-│  ✅ Функции:                                                               │
-│  • Принимает HTTP-запросы от клиентов                                      │
-│  • Для публичных эндпоинтов (/register, /login, /refresh, /logout)         │
-│    → проксирует в Auth                                                     │
-│  • Для защищённых эндпоинтов:                                              │
-│    1. Вызывает Auth.ValidateToken() → получает user_id                     │
-│    2. Добавляет user_id в gRPC-метаданные                                  │
-│    3. Проксирует запрос в нужный сервис                                    │
-│  • Преобразует gRPC-ответы в HTTP-ответы                                   │
-│  • Circuit Breaker + Retry на gRPC-клиентах (ADR-020)                      │
-│  • Собирает метрики (Prometheus)                                           │
-│  • Логирует запросы (Loki)                                                 │
-│                                                                            │
-│  🔀 Маршруты:                                                              │
-│  POST   /register               → Auth.Register                            │
-│  POST   /login                  → Auth.Login                               │
-│  POST   /refresh                → Auth.RefreshToken                        │
-│  POST   /logout                 → Auth.Logout                              │
-│  GET    /users/me               → Profiles.GetMyProfile                    │
-│                                 + Workouts.GetUserScore                    │
-│  PATCH  /users/me               → Profiles.PatchMyProfile                  │
-│  DELETE /users/me               → Profiles.DeleteMyProfile                 │
-│  GET    /exercises              → Exercises.GetExercises                   │
-│  POST   /exercises              → Exercises.CreateExercise (admin)         │
-│  GET    /habits                 → Habits.GetHabits                         │
-│  GET    /habits/{id}            → Habits.GetHabit                          │
-│  POST   /habits                 → Habits.CreateHabit                       │
-│  PATCH  /habits/{id}            → Habits.PatchHabit                        │
-│  DELETE /habits/{id}            → Habits.DeleteHabit                       │
-│  POST   /habits/{id}/complete   → Habits.CompleteHabit                     │
-│  DELETE /habits/{id}/complete   → Habits.UncompleteHabit                   │
-│  GET    /habits/{id}/completions → Habits.GetCompletions                   │
-│  GET    /workouts               → Workouts.GetWorkouts                     │
-│  GET    /workouts/{id}          → Workouts.GetWorkout                      │
-│  POST   /workouts               → Workouts.CreateWorkout                   │
-│  PATCH  /workouts/{id}          → Workouts.PatchWorkout                    │
-│  DELETE /workouts/{id}          → Workouts.DeleteWorkout                   │
-│  POST   /workouts/{id}/exercises → Workouts.CreateWorkoutExercise          │
-│  GET    /workouts/{id}/exercises → Workouts.GetWorkoutExercises            │
-│  PATCH  /workouts/{id}/exercises/{eid} → Workouts.PatchWorkoutExercise     │
-│  DELETE /workouts/{id}/exercises/{eid} → Workouts.DeleteWorkoutExercise    │
-│  GET    /leaderboard/daily     → Leaderboard.GetDaily                      │
-│  GET    /leaderboard/weekly    → Leaderboard.GetWeekly                     │
-│  GET    /leaderboard/monthly   → Leaderboard.GetMonthly                    │
-└──────────────┬─────────────────┬─────────────────┬─────────────────────────┘
-               │                 │                 │
-               │ gRPC            │ gRPC            │ gRPC
-               ▼                 ▼                 ▼
-┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────────┐
-│   AUTH SERVICE       │ │  PROFILES SERVICE    │ │  EXERCISES SERVICE   │
-│   (✅ ГОТОВ)         │ │   (✅ ГОТОВ)         │ │  (✅ ГОТОВ)          │
-│                      │ │                      │ │                      │
-│  gRPC-методы:        │ │  gRPC-методы:        │ │  gRPC-методы:        │
-│  • Register          │ │  • GetMyProfile      │ │  • GetExercises      │
-│  • Login             │ │  • GetProfile        │ │  • CreateExercise    │
-│  • ValidateToken     │ │  • PatchMyProfile    │ │                      │
-│  • RefreshToken      │ │  • DeleteMyProfile   │ │                      │
-│  • Logout            │ │                      │ │                      │
-│                      │ │                      │ │                      │
-│  БД: auth_db + Redis │ │  БД: profiles_db     │ │  БД: exercises_db    │
-│  (PG users, Redis    │ │                      │ │                      │
-│   refresh tokens)    │ │                      │ │                      │
-│                      │ │                      │ │                      │
-│  Порт: :50051        │ │  Порт: :50052        │ │  Порт: :50053        │
-└──────────────────────┘ └──────────────────────┘ └──────────────────────┘
-               │                 │                 │
-               │ gRPC            │ gRPC            │ gRPC
-               ▼                 ▼                 ▼
-┌──────────────────────┐ ┌───────────────────┐ ┌─────────────────────┐
-│   HABITS SERVICE     │ │  WORKOUTS         │ │  LEADERBOARD        │
-│   (✅ ГОТОВ)         │ │  SERVICE          │ │  SERVICE            │
-│                      │ │  (✅ ГОТОВ)        │ │  (📋 В ПЛАНЕ)       │
-│  gRPC-методы:        │ │                   │ │                     │
-│  • GetHabits         │ │  gRPC-методы:     │ │  gRPC-методы:       │
-│  • GetHabit          │ │  • GetWorkouts    │ │  • GetDaily         │
-│  • CreateHabit       │ │  • GetWorkout     │ │  • GetWeekly        │
-│  • PatchHabit        │ │  • CreateWorkout  │ │  • GetMonthly       │
-│  • DeleteHabit       │ │  • PatchWorkout   │ │                     │
-│  • CompleteHabit     │ │  • DeleteWorkout  │ │  БД: PostgreSQL     │
-│  • UncompleteHabit   │ │  • CreateWorkout  │ │  └── leaderboard_db │
-│  • GetCompletions    │ │    Exercise       │ │      └── snapshots  │
-│                      │ │  • GetWorkout     │ │      └── entries    │
-│  БД: PostgreSQL      │ │    Exercises      │ │                     │
-│  └── habits_db       │ │  • PatchWorkout   │ │                     │
-│      ├── habits      │ │    Exercise       │ │  Порт: :50056       │
-│      └── habit_      │ │  • DeleteWorkout  │ │                     │
-│          completions │ │    Exercise       │ │                     │
-│                      │ │  • GetUserScore   │ │                     │
-│  Порт: :50054        │ │  БД: PostgreSQL   │ │                     │
-│                      │ │  └── workouts_db  │ │                     │
-│                      │ │      └── workouts │ │                     │
-│                      │ │      └── workout_ │ │                     │
-│                      │ │          exercises│ │                     │
-│                      │ │                   │ │                     │
-│                      │ │  Порт: :50055     │ │                     │
-└──────────────────────┘ └───────────────────┘ └─────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                         API GATEWAY                                           │
+│                    (HTTP → gRPC прокси)                                       │
+│                                                                               │
+│  ✅ Функции:                                                                  │
+│  • Принимает HTTP-запросы от клиентов                                         │
+│  • Для публичных эндпоинтов (/register, /login, /refresh, /logout)            │
+│    → проксирует в Auth                                                        │
+│  • Для защищённых эндпоинтов:                                                 │
+│    1. Вызывает Auth.ValidateToken() → получает user_id                        │
+│    2. Добавляет user_id в gRPC-метаданные                                     │
+│    3. Проксирует запрос в нужный сервис                                       │
+│  • Преобразует gRPC-ответы в HTTP-ответы                                      │
+│  • Circuit Breaker + Retry на gRPC-клиентах (ADR-020)                         │
+│  • Собирает метрики (Prometheus)                                              │
+│  • Логирует запросы (Loki)                                                    │
+│                                                                               │
+│  🔀 Маршруты:                                                                 │
+│  POST   /register               → Auth.Register                               │
+│  POST   /login                  → Auth.Login                                  │
+│  POST   /refresh                → Auth.RefreshToken                           │
+│  POST   /logout                 → Auth.Logout                                 │
+│  GET    /users/me               → Profiles.GetMyProfile                       │
+│                                 + Workouts.GetUserScore                       │
+│  PATCH  /users/me               → Profiles.PatchMyProfile                     │
+│  DELETE /users/me               → Profiles.DeleteMyProfile                    │
+│  GET    /exercises              → Exercises.GetExercises                      │
+│  POST   /exercises              → Exercises.CreateExercise (admin)            │
+│  GET    /habits                 → Habits.GetHabits                            │
+│  GET    /habits/{id}            → Habits.GetHabit                             │
+│  POST   /habits                 → Habits.CreateHabit                          │
+│  PATCH  /habits/{id}            → Habits.PatchHabit                           │
+│  DELETE /habits/{id}            → Habits.DeleteHabit                          │
+│  POST   /habits/{id}/complete   → Habits.CompleteHabit                        │
+│  DELETE /habits/{id}/complete   → Habits.UncompleteHabit                      │
+│  GET    /habits/{id}/completions → Habits.GetCompletions                      │
+│  GET    /workouts               → Workouts.GetWorkouts                        │
+│  GET    /workouts/{id}          → Workouts.GetWorkout                         │
+│  POST   /workouts               → Workouts.CreateWorkout                      │
+│  PATCH  /workouts/{id}          → Workouts.PatchWorkout                       │
+│  DELETE /workouts/{id}          → Workouts.DeleteWorkout                      │
+│  POST   /workouts/{id}/exercises → Workouts.CreateWorkoutExercise             │
+│  GET    /workouts/{id}/exercises → Workouts.GetWorkoutExercises               │
+│  PATCH  /workouts/{id}/exercises/{eid} → Workouts.PatchWorkoutExercise        │
+│  DELETE /workouts/{id}/exercises/{eid} → Workouts.DeleteWorkoutExercise       │
+│  GET    /leaderboard/daily     → Leaderboard.GetDaily                         │
+│  GET    /leaderboard/weekly    → Leaderboard.GetWeekly                        │
+│  GET    /leaderboard/monthly   → Leaderboard.GetMonthly                       │
+└────────────┬──────────────────────────┬──────────────────────────┬────────────┘
+             │                          │                          │
+             │ gRPC                     │ gRPC                     │ gRPC
+             ▼                          ▼                          ▼
+┌────────────────────────┐ ┌────────────────────────┐ ┌────────────────────────┐
+│   AUTH SERVICE         │ │  PROFILES SERVICE      │ │  EXERCISES SERVICE     │
+│   (✅ ГОТОВ)           │ │   (✅ ГОТОВ)           │ │  (✅ ГОТОВ)            │
+│                        │ │                        │ │                        │
+│  gRPC-методы:          │ │  gRPC-методы:          │ │  gRPC-методы:          │
+│  • Register            │ │  • GetMyProfile        │ │  • GetExercises        │
+│  • Login               │ │  • GetProfile          │ │  • CreateExercise      │
+│  • ValidateToken       │ │  • PatchMyProfile      │ │                        │
+│  • RefreshToken        │ │  • DeleteMyProfile     │ │                        │
+│  • Logout              │ │                        │ │                        │
+│                        │ │                        │ │                        │
+│  БД: auth_db + Redis   │ │  БД: profiles_db       │ │  БД: exercises_db      │
+│  (PG users, Redis      │ │                        │ │                        │
+│   refresh tokens)      │ │                        │ │                        │
+│                        │ │                        │ │                        │
+│  Порт: :50051          │ │  Порт: :50052          │ │  Порт: :50053          │
+└────────────────────────┘ └────────────────────────┘ └────────────────────────┘
+             │                          │                          │
+             │ gRPC                     │ gRPC                     │ gRPC
+             ▼                          ▼                          ▼
+┌────────────────────────┐ ┌────────────────────────┐ ┌────────────────────────┐
+│   HABITS SERVICE       │ │  WORKOUTS              │ │  LEADERBOARD           │
+│   (✅ ГОТОВ)           │ │  SERVICE               │ │  SERVICE               │
+│                        │ │  (✅ ГОТОВ)            │ │  (✅ ГОТОВ)            │
+│  gRPC-методы:          │ │                        │ │                        │
+│  • GetHabits           │ │  gRPC-методы:          │ │  gRPC-методы:          │
+│  • GetHabit            │ │  • GetWorkouts         │ │  • GetDaily            │
+│  • CreateHabit         │ │  • GetWorkout          │ │  • GetWeekly           │
+│  • PatchHabit          │ │  • CreateWorkout       │ │  • GetMonthly          │
+│  • DeleteHabit         │ │  • PatchWorkout        │ │                        │
+│  • CompleteHabit       │ │  • DeleteWorkout       │ │  Снимки в памяти       │
+│  • UncompleteHabit     │ │  • CreateWorkout       │ │  Воркер вызывает       │
+│  • GetCompletions      │ │    Exercise            │ │  Workouts по gRPC      │
+│                        │ │  • GetWorkout          │ │  GetTopScores          │
+│  БД: PostgreSQL        │ │    Exercises           │ │                        │
+│  └── habits_db         │ │  • PatchWorkout        │ │                        │
+│      ├── habits        │ │    Exercise            │ │  Порт: :50056          │
+│      └── habit_        │ │  • DeleteWorkout       │ │                        │
+│          completions   │ │    Exercise            │ │                        │
+│                        │ │  • GetUserScore        │ │                        │
+│  Порт: :50054          │ │  БД: PostgreSQL        │ │                        │
+│                        │ │  └── workouts_db       │ │                        │
+│                        │ │      └── workouts      │ │                        │
+│                        │ │      └── workout_      │ │                        │
+│                        │ │          exercises     │ │                        │
+│                        │ │  • GetTopScores        │ │                        │
+│                        │ │  Порт: :50055          │ │                        │
+└────────────────────────┘ └────────────────────────┘ └────────────────────────┘
 
-┌───────────────────┐    события    ┌────────────────────────┐
-│ KAFKA (📋 В ПЛАНЕ) │ ────────────► │ NOTIFICATION SERVICE   │
-└───────────────────┘               │ (📋 В ПЛАНЕ)           │
-                                    └────────────────────────┘
+┌─────────────────────┐    события    ┌────────────────────────┐
+│ KAFKA (📋 В ПЛАНЕ)  │ ────────────► │ NOTIFICATION SERVICE   │
+└─────────────────────┘               │ (📋 В ПЛАНЕ)           │
+                                      └────────────────────────┘
 ```
 
 ## Инфраструктурные компоненты
@@ -800,49 +835,47 @@ orange-team-microservices/
 ### План (после реализации остальных сервисов)
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                    ИНФРАСТРУКТУРА (Docker Compose)                  │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  🔷 PostgreSQL Контейнеры:                                          │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  postgres-auth     (порт 5432)  → auth_db                    │   │
-│  │  postgres-profiles (порт 5433)  → profiles_db                │   │
-│  │  postgres-exercises (порт 5434) → exercises_db               │   │
-│  │  postgres-habits   (порт 5435)  → habits_db                  │   │
-│  │  postgres-workouts (порт 5436)  → workouts_db                │   │
-│  │  postgres-leader   (порт 5437)  → leaderboard_db             │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-│                                                                     │
-│  🔷 Redis Контейнеры:                                               │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  redis-auth        (порт 6379)  → refresh-токены (Auth)      │   │
-│  │  redis-gateway     (порт 6380)  → rate limiting (Gateway)    │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-│                                                                     │
-│  🔷 HTTPS-терминация:                                               │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  Caddy (порты 80, 443) → TLS + reverse proxy на Gateway      │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-│                                                                     │
-│  🔷 Мониторинг и логирование:                                       │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  Prometheus (порт 9090)  → сбор метрик                       │   │
-│  │  Grafana    (порт 3000)  → визуализация                      │   │
-│  │  Loki       (порт 3100)  → хранение логов                    │   │
-│  │  Promtail   (порт 9080)  → сбор логов из контейнеров         │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-│                                                                     │
-│  🔷 Миграции:                                                       │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  migrate-auth     → для auth_db                              │   │
-│  │  migrate-profiles → для profiles_db                          │   │
-│  │  migrate-exercises → для exercises_db                        │   │
-│  │  migrate-habits   → для habits_db                            │   │
-│  │  migrate-workouts → для workouts_db                          │   │
-│  │  migrate-leader   → для leaderboard_db                       │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                    ИНФРАСТРУКТУРА (Docker Compose)                            │
+├───────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│  🔷 PostgreSQL Контейнеры:                                                    │
+│  ┌──────────────────────────────────────────────────────────────┐             │
+│  │  postgres-auth     (порт 5432)  → auth_db                    │             │
+│  │  postgres-profiles (порт 5433)  → profiles_db                │             │
+│  │  postgres-exercises (порт 5434) → exercises_db               │             │
+│  │  postgres-habits   (порт 5435)  → habits_db                  │             │
+│  │  postgres-workouts (порт 5436)  → workouts_db                │             │
+│  └──────────────────────────────────────────────────────────────┘             │
+│                                                                               │
+│  🔷 Redis Контейнеры:                                                         │
+│  ┌──────────────────────────────────────────────────────────────┐             │
+│  │  redis-auth        (порт 6379)  → refresh-токены (Auth)      │             │
+│  │  redis-gateway     (порт 6380)  → rate limiting (Gateway)    │             │
+│  └──────────────────────────────────────────────────────────────┘             │
+│                                                                               │
+│  🔷 HTTPS-терминация:                                                         │
+│  ┌──────────────────────────────────────────────────────────────┐             │
+│  │  Caddy (порты 80, 443) → TLS + reverse proxy на Gateway      │             │
+│  └──────────────────────────────────────────────────────────────┘             │
+│                                                                               │
+│  🔷 Мониторинг и логирование:                                                 │
+│  ┌──────────────────────────────────────────────────────────────┐             │
+│  │  Prometheus (порт 9090)  → сбор метрик                       │             │
+│  │  Grafana    (порт 3000)  → визуализация                      │             │
+│  │  Loki       (порт 3100)  → хранение логов                    │             │
+│  │  Promtail   (порт 9080)  → сбор логов из контейнеров         │             │
+│  └──────────────────────────────────────────────────────────────┘             │
+│                                                                               │
+│  🔷 Миграции:                                                                 │
+│  ┌──────────────────────────────────────────────────────────────┐             │
+│  │  migrate-auth     → для auth_db                              │             │
+│  │  migrate-profiles → для profiles_db                          │             │
+│  │  migrate-exercises → для exercises_db                        │             │
+│  │  migrate-habits   → для habits_db                            │             │
+│  │  migrate-workouts → для workouts_db                          │             │
+│  └──────────────────────────────────────────────────────────────┘             │
+└───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Сводная таблица портов
@@ -860,6 +893,8 @@ orange-team-microservices/
 | **Habits** | Health / Ready / Metrics | HTTP | `8080` | `8084` | `8094` | Смещение +10, переопределяется в `infra/compose.app.yml` |
 | **Workouts** | gRPC | gRPC | `50055` | `50055` | `50065` | Смещение +10 |
 | **Workouts** | Health / Ready / Metrics | HTTP | `8080` | `8085` | `8095` | Смещение +10, переопределяется в `infra/compose.app.yml` |
+| **Leaderboard** | gRPC | gRPC | `50056` | `50056` | `50066` | Смещение +10 |
+| **Leaderboard** | Health / Ready / Metrics | HTTP | `8080` | `8086` | `8096` | Смещение +10, переопределяется в `infra/compose.app.yml` |
 | **PostgreSQL (Auth)** | База данных | TCP | `5432` | `5432` | — | Используется через Docker, проброс на хост |
 | **PostgreSQL (Profiles)** | База данных | TCP | `5432` | `5433` | — | Используется через Docker, проброс на хост |
 | **PostgreSQL (Exercises)** | База данных | TCP | `5432` | `5434` | — | Используется через Docker, проброс на хост | |
@@ -876,12 +911,12 @@ orange-team-microservices/
 ### Логика смещения портов
 
 - **Docker** — используются стандартные порты:  
-  `50051` (Auth gRPC), `8080` (Auth HTTP), `8081` (Gateway HTTP), `50052` (Profiles gRPC), `8082` (Profiles HTTP), `50053` (Exercises gRPC), `8083` (Exercises HTTP), `50054` (Habits gRPC), `8084` (Habits HTTP), `50055` (Workouts gRPC), `8085` (Workouts HTTP).\
+  `50051` (Auth gRPC), `8080` (Auth HTTP), `8081` (Gateway HTTP), `50052` (Profiles gRPC), `8082` (Profiles HTTP), `50053` (Exercises gRPC), `8083` (Exercises HTTP), `50054` (Habits gRPC), `8084` (Habits HTTP), `50055` (Workouts gRPC), `8085` (Workouts HTTP), `50056` (Leaderboard gRPC), `8086` (Leaderboard HTTP).\
   PostgreSQL: `postgres-auth` → `5432`, `postgres-profiles` → `5433`, `postgres-exercises` → `5434`, `postgres-habits` → `5435`, `postgres-workouts` → `5436` (разные порты на хосте, чтобы не конфликтовать).\
   Redis: `redis-auth` → `6379`, `redis-gateway` → `6380` (разные порты на хосте, чтобы не конфликтовать).
 
 - **Локальная разработка** — порты приложений сдвинуты на **+10**:  
-  `50061`, `8090`, `8091`, `50062`, `8092`, `50063`, `8093`, `50064`, `8094`, `50065`, `8095` — чтобы не конфликтовать с запущенными Docker-контейнерами.\
+  `50061`, `8090`, `8091`, `50062`, `8092`, `50063`, `8093`, `50064`, `8094`, `50065`, `8095`, `50066`, `8096` — чтобы не конфликтовать с запущенными Docker-контейнерами.\
   PostgreSQL и оба Redis для локальной разработки используются из Docker через проброс на `localhost` (`5432`, `5433`, `5434`, `5435`, `5436`, `6379`, `6380`).
 
 - **Gateway** внутри Docker слушает на `8081` и пробрасывается на хост на `8081` — это сделано намеренно, чтобы не конфликтовать с Auth на `8080`.
@@ -904,11 +939,11 @@ task auth:run
 ```
 gRPC `localhost:50061`, HTTP `localhost:8090`.
 
-**Gateway Service (требует запущенных Auth и Profiles):**
+**Gateway Service:**
 ```bash
 task gateway:run
 ```
-HTTP `localhost:8091`.
+HTTP `localhost:8091`. Для сквозного прогона запусти сервисы, чьи маршруты проверяешь.
 
 **Profiles Service:**
 ```bash
@@ -933,6 +968,12 @@ gRPC `localhost:50064`, HTTP `localhost:8094`.
 task workouts:run
 ```
 gRPC `localhost:50065`, HTTP `localhost:8095`. Для локального запуска Workouts использует Profiles на `localhost:50062` и Exercises на `localhost:50063`.
+
+**Leaderboard Service:**
+```bash
+task leaderboard:run
+```
+gRPC `localhost:50066`, HTTP `localhost:8096`. Сначала запусти Workouts на `localhost:50065`. Для Gateway, запущенного на хосте, укажи `LEADERBOARD_GRPC_ADDR=localhost:50066` в его локальном `.env`.
 
 ### Важно: команда `task docker-down-v`
 
@@ -1224,6 +1265,26 @@ curl http://localhost:8085/metrics
 
 > 💡 Compose проверяет `/ready`. Prometheus собирает метрики через `/metrics`.
 
+### Leaderboard (рейтинг)
+
+- gRPC-методы: `GetDaily`, `GetWeekly`, `GetMonthly`.
+- Workouts суммирует очки завершённых тренировок за период. Leaderboard запрашивает топ по gRPC при запуске и затем по расписанию. Снимки хранятся в памяти Leaderboard.
+- Периоды считаются в UTC, неделя начинается в понедельник. Пустой рассчитанный топ возвращается с `200 OK` и `"entries": []`. При отсутствии снимка за текущий период Gateway возвращает `503`. См. [ADR-026](docs/adr/026-leaderboard.md).
+- При запуске через Compose Leaderboard ждёт готовности Workouts.
+
+| Команда | Назначение |
+|---|---|
+| `task leaderboard:run` | Локальный запуск с Workouts на `localhost:50065` (gRPC `50066`, HTTP `8096`) |
+| `task leaderboard:logs` | Просмотр логов Leaderboard |
+
+| Эндпоинт | Назначение | Ответ |
+|---|---|---|
+| `/health` | Liveness — процесс жив | HTTP 200 |
+| `/ready` | Readiness — готовы снимки трёх текущих периодов | HTTP 200 или 503 с результатами проверок |
+| `/metrics` | Prometheus-метрики | text/plain |
+
+**Порт:** `8080` (в контейнере) / `8086` (на хосте в Docker) / `8096` (локально)
+
 ### Gateway (API Gateway)
 
 - Назначение: HTTP → gRPC прокси. Единая точка входа для клиентов, централизованная проверка JWT через Auth Service и rate limiting.
@@ -1311,9 +1372,9 @@ curl http://localhost:8081/metrics
 | GET | `/workouts/{workoutId}/exercises` | Упражнения тренировки → Workouts.GetWorkoutExercises | ✅ | — |
 | PATCH | `/workouts/{workoutId}/exercises/{exerciseId}` | Обновить упражнение → Workouts.PatchWorkoutExercise | ✅ | — |
 | DELETE | `/workouts/{workoutId}/exercises/{exerciseId}` | Удалить упражнение → Workouts.DeleteWorkoutExercise | ✅ | — |
-| GET | `/leaderboard/daily` | Дневной лидерборд (заглушка) | ✅ | — |
-| GET | `/leaderboard/weekly` | Недельный лидерборд (заглушка) | ✅ | — |
-| GET | `/leaderboard/monthly` | Месячный лидерборд (заглушка) | ✅ | — |
+| GET | `/leaderboard/daily` | Дневной рейтинг → Leaderboard.GetDaily | ✅ | — |
+| GET | `/leaderboard/weekly` | Недельный рейтинг → Leaderboard.GetWeekly | ✅ | — |
+| GET | `/leaderboard/monthly` | Месячный рейтинг → Leaderboard.GetMonthly | ✅ | — |
 
 > **Защищённые маршруты** требуют заголовок `Authorization: Bearer <access_token>`, который валидируется через Auth Service.  
 > **`/refresh` и `/logout`** принимают `refresh_token` в теле запроса (не требуют access-токен, потому что access мог истечь).  
@@ -1538,7 +1599,7 @@ curl -X POST http://localhost:8081/exercises \
   -H "Authorization: Bearer <новый_access_token>" \
   -H "Content-Type: application/json" \
   -d '{}'
-# → 501 Not Implemented (RBAC пропустил, дошло до заглушки)
+# → 400 Bad Request (RBAC пропустил, пустое тело отклонено при валидации)
 ```
 
 #### Что дальше
@@ -1585,7 +1646,7 @@ docker logs caddy --tail 50
 1. Купить домен у регистратора.
 2. Настроить A-запись на `136.234.4.93`.
 3. Поменять `DOMAIN=` в `.env` на новый домен.
-4. `task sops:encrypt`, закоммитить, задеплоить.
+4. Выполнить `task sops:encrypt TARGET=root`, закоммитить и задеплоить.
 
 Caddy автоматически выпустит новый сертификат, старый перестанет использоваться.
 
@@ -1690,7 +1751,7 @@ nmap -Pn -p 22,80,443,3000,3100,50051,50052,50053,5432,5433,5434,6379,6380,8080,
 
 ### Требования к серверу
 
-Стек включает 21 постоянно работающий контейнер (6 сервисов приложения, 5×PostgreSQL, 2×Redis,
+Стек включает 22 постоянно работающих контейнера (7 сервисов приложения, 5×PostgreSQL, 2×Redis,
 Prometheus, Alertmanager, node-exporter, Grafana, Loki, Promtail, Caddy и Cloudflare WARP)
 и 5 одноразовых контейнеров миграций. Для комфортной работы нужен сервер со следующими
 характеристиками:
@@ -1720,7 +1781,7 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 - **Pull Request в `main`** → запускается только **CI** (тесты, сборка, smoke-тест).
 - **Push в `main`** (после вливания PR) → запускается **CD** (сборка образов, публикация в GHCR, деплой на сервер). Собираются и деплоятся только изменённые сервисы (см. [ADR-021](docs/adr/021-independent-deployment.md)).
-- **Push git-тега `v*`** (например, `v0.1.0`) → релиз: собираются все шесть сервисов, образы публикуются с дополнительным тегом `:v0.1.0`. Semver.
+- **Push git-тега `v*`** (например, `v0.1.0`) → релиз: собираются все семь сервисов, образы публикуются с дополнительным тегом `:v0.1.0`. Semver.
 
 ### CI (Continuous Integration)
 
@@ -1729,7 +1790,7 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 - Установка Go.
 - Кеширование модулей.
 - `go test -v ./... -short` — юнит-тесты.
-- `go build` для `auth`, `gateway`, `profiles`, `exercises`, `habits` и `workouts` — отдельные smoke-тесты сборки.
+- `go build` для `auth`, `gateway`, `profiles`, `exercises`, `habits`, `workouts` и `leaderboard` — отдельные smoke-тесты сборки.
 - `go test -tags=integration -v -timeout=15m ./...` — интеграционные тесты (Testcontainers).
 
 Интеграционные тесты добавляют к CI ~3-5 минут. Если CI зелёный — PR готов к слиянию.
@@ -1738,8 +1799,8 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 При пуше в `main`:
 
-1. `changed-services` определяет по файлам, какие сервисы и/или инфраструктура изменились. Outputs: `auth_changed`, `gateway_changed`, `profiles_changed`, `exercises_changed`, `habits_changed`, `workouts_changed`, `infra_changed`, `matrix` (JSON-массив сервисов на сборку).
-2. Собираются Docker-образы **только для изменённых сервисов** через **matrix** (параллельно). Если менялся `pkg/**` — все шесть сервисов. Если только `infra/**` — matrix пустая, сборка пропускается.
+1. `changed-services` определяет по файлам, какие сервисы и/или инфраструктура изменились. Outputs: `auth_changed`, `gateway_changed`, `profiles_changed`, `exercises_changed`, `habits_changed`, `workouts_changed`, `leaderboard_changed`, `infra_changed`, `matrix` (JSON-массив сервисов на сборку).
+2. Собираются Docker-образы **только для изменённых сервисов** через **matrix** (параллельно). Если менялся `pkg/**` — все семь сервисов. Если менялись только инфраструктурные файлы — matrix пустая, сборка пропускается. Изменения одного `Taskfile.yml` не запускают деплой.
 3. Образы публикуются в **GitHub Container Registry** с тегами:
    - `:latest` — текущий прод.
    - `:<git-sha>` — точная привязка к коммиту.
@@ -1752,8 +1813,8 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
    - Прогон миграций для изменённых сервисов (`docker compose run --rm migrate-<svc>`).
    - `docker compose pull <changed_services>` — только нужные образы.
    - `docker compose up -d --no-build --no-deps <changed_services>` — пересоздание только изменённых сервисов.
-   - Если менялась инфра (`infra/**`) — `docker compose up -d --no-build --force-recreate <infra_services>` для инфраструктурных контейнеров. Затем workflow ждёт готовности Prometheus, вызывает reload и проверяет появление шести целей приложений.
-   - Проверка запущенных сервисов, включая Workouts. Если контейнер отсутствует или остановлен, workflow выполняет нужную миграцию, скачивает образ и запускает сервис.
+   - Если менялась инфра (`infra/**`) — `docker compose up -d --no-build --force-recreate <infra_services>` для инфраструктурных контейнеров. Затем workflow ждёт готовности Prometheus, вызывает reload и проверяет появление семи целей приложений.
+   - Проверка запущенных сервисов, включая Workouts и Leaderboard. Если контейнер отсутствует или остановлен, workflow выполняет миграцию для сервиса с БД, скачивает образ и запускает сервис.
 5. Запускается `smoke-test` — три проверки против прода.
 6. Запускается `notify` — уведомление в Telegram (успех / провал / «нечего деплоить»).
 
@@ -1809,7 +1870,8 @@ ssh -L 9090:localhost:9090 -L 8080:localhost:8080 -L 8082:localhost:8082 -L 8083
 - `http://localhost:8083/health` — Exercises
 - `http://localhost:8084/health` — Habits
 - `http://localhost:8085/health` — Workouts
-- `http://localhost:9090` — Prometheus UI (Status → Targets: `auth`, `gateway`, `profiles`, `exercises`, `habits`, `workouts`, `node` — все `UP`)
+- `http://localhost:8086/health` — Leaderboard
+- `http://localhost:9090` — Prometheus UI (Status → Targets: `auth`, `gateway`, `profiles`, `exercises`, `habits`, `workouts`, `leaderboard`, `node` — все `UP`)
 
 ### Обновление `.env` на сервере (SOPS + age)
 
@@ -1826,7 +1888,8 @@ orange-team-microservices/
     ├── profiles/.env.enc
     ├── exercises/.env.enc
     ├── habits/.env.enc
-    └── workouts/.env.enc
+    ├── workouts/.env.enc
+    └── leaderboard/.env.enc
 ```
 
 **Как отредактировать переменную:**
@@ -1849,9 +1912,14 @@ orange-team-microservices/
 **Ручные команды (для локальной настройки):**
 
 ```bash
-task sops:encrypt   # .env → .env.enc (все 6 файлов)
-task sops:decrypt   # .env.enc → .env (например, на новой машине)
+task sops:encrypt TARGET=all
+task sops:decrypt TARGET=all
+task sops:encrypt TARGET=gateway
+task sops:decrypt TARGET=gateway
 ```
+
+`TARGET=all` обрабатывает корневой и сервисные `.env`, а также `scripts/rclone.conf`.
+Для одного файла укажите имя сервиса, `root` для корневого `.env` или `rclone` для `scripts/rclone.conf`.
 
 > ⚠️ **Приватный age-ключ** хранится в GitHub Secrets (`SOPS_AGE_KEY`) и локально. Если он утечёт — все `.env.enc` скомпрометированы. См. [ADR-006](docs/adr/006-secrets-management.md).
 
@@ -1895,7 +1963,7 @@ task sops:decrypt   # .env.enc → .env (например, на новой ма�
 
 ### Метрики (Prometheus)
 
-Все шесть работающих сервисов отдают метрики в формате Prometheus.
+Все семь работающих сервисов отдают метрики в формате Prometheus.
 
 **Auth-сервис:**
 
@@ -1966,6 +2034,12 @@ task sops:decrypt   # .env.enc → .env (например, на новой ма�
 - `grpc_request_duration_ms` — длительность gRPC-запросов в мс
 - `grpc_requests_in_flight` — gRPC-запросы в обработке
 
+**Leaderboard:**
+
+- **Порт:** `8080` (в контейнере) / `8086` (на хосте в Docker) / `8096` (локально)
+- **Эндпоинт:** `/metrics`
+- **Метрики gRPC:** `grpc_requests_total`, `grpc_request_duration_ms`, `grpc_requests_in_flight`.
+
 **Путь нормализуется** через chi RoutePattern, чтобы `/workouts/123` и `/workouts/456` не создавали отдельные серии (защита от взрыва кардинальности).
 
 **Проверка:**
@@ -1977,6 +2051,7 @@ curl http://localhost:8082/metrics   # Profiles
 curl http://localhost:8083/metrics   # Exercises
 curl http://localhost:8084/metrics   # Habits
 curl http://localhost:8085/metrics   # Workouts
+curl http://localhost:8086/metrics   # Leaderboard
 ```
 
 ### Логи (Loki + Promtail)
@@ -2259,6 +2334,7 @@ Postman-тесты разбиты по сервисам — каждая кол�
 | `exercises_collection.json` | Exercises: CRUD + RBAC. | 4 |
 | `habits_collection.json` | Habits: CRUD + отметки + стрики. | 5 |
 | `workouts_collection.json` | Workouts: тренировки, упражнения и балл в `GET /users/me`. | 6 |
+| `leaderboard_collection.json` | Leaderboard: дневной, недельный и месячный рейтинги, границы UTC и порядок участников. | 7 |
 | `rate_limit_collection.json` | Rate limiting. Самодостаточен, порядок не важен (в `run.sh` идёт последним). | — |
 
 **Автоматический прогон (Newman + Docker):**
@@ -2272,10 +2348,13 @@ task postman
 ```bash
 task postman -- setup habits
 task postman -- setup workouts
+task postman -- setup leaderboard
 task postman -- setup auth profiles
 ```
 
-Скрипт `api/postman/run.sh` делает то же самое без управления Docker (если стек уже запущен):
+Перед коллекцией Leaderboard скрипт проверяет `/ready` внутри контейнера, чтобы дождаться готовых топов.
+
+Скрипт `api/postman/run.sh` запускает те же коллекции на уже поднятом стеке:
 ```bash
 ./api/postman/run.sh
 ```
@@ -2290,11 +2369,12 @@ task postman -- setup auth profiles
 - **Exercises** — RBAC (`POST` от user → 403), POST (admin, success + duplicate → 409 + validation → 400), GET (список, по id, not found → 404), PATCH (admin: difficulty, name), DELETE (admin: 204, повторный → 204, soft delete через `is_deleted=true`).
 - **Habits** — GET (пустой список), POST (success + validation → 400 + duplicate → 409), GET (список, по id, not found → 404), PATCH (name), POST `/complete` (сегодня → 204, повторно → идемпотентно, будущее → 400), GET `/completions` (история + invalid period → 400), DELETE `/complete` → `completed_today=false`, DELETE (204 + идемпотентный повтор + deleted not in list).
 - **Workouts** — создание, чтение, изменение и удаление тренировок, установка и сброс интенсивности, отклонение недопустимого перехода статуса. Добавление, изменение и удаление упражнений с проверкой списка. Завершение тренировки и проверка прироста балла в `GET /users/me`.
+- **Leaderboard** — HTTP 200 для трёх периодов, календарные границы UTC, последовательные места и сортировка по убыванию очков.
 
 **Как использовать (ручной прогон в Postman):**
 
 1. Открой Postman → **Environments** → **Import** → выбери `env.json` (если его нет, скопируй `env.example.json` в `env.json`). Активируй его.
-2. Импортируй коллекции `setup_collection.json`, `auth_collection.json`, `profiles_collection.json`, `exercises_collection.json`, `habits_collection.json`, `workouts_collection.json`.
+2. Импортируй коллекции `setup_collection.json`, `auth_collection.json`, `profiles_collection.json`, `exercises_collection.json`, `habits_collection.json`, `workouts_collection.json`, `leaderboard_collection.json`.
 3. Прогоняй коллекции **по порядку** через **Run collection**:
    - Setup (генерирует email, регистрирует юзера, получает токены).
    - Auth.
@@ -2302,6 +2382,7 @@ task postman -- setup auth profiles
    - Exercises.
    - Habits.
    - Workouts.
+   - Leaderboard.
 
 > 💡 `base_url` в `env.example.json` — `http://localhost:8081` (Docker, `task docker-up`). Для локального запуска Gateway (`task gateway:run`) поменяй на `http://localhost:8091` в `env.json` перед прогоном.
 
@@ -2357,7 +2438,7 @@ task postman -- setup auth profiles
 
 Миграции применяются **автоматически** при:
 
-- запуске сервиса локально — `task <svc>:run` (сам поднимает БД и прогоняет `migrate up`);
+- локальном запуске сервиса с PostgreSQL — `task <svc>:run` поднимает БД и прогоняет `migrate up`;
 - запуске в Docker — `task docker-up` (сервисы `migrate-*` в `infra/compose.app.yml`).
 
 > ⚠️ Миграции **не создают базу данных** — они только создают таблицы и схему внутри существующей БД. Если база `auth_db` (или `profiles_db`) отсутствует, миграция упадёт с ошибкой `database "..." does not exist`.
@@ -2384,7 +2465,7 @@ task <service-name>:migrate-create -- create_users_table
 
 ## Переменные окружения
 
-В проекте **семь файлов `.env`** — по одному на каждый контекст:
+В проекте **восемь файлов `.env`** — по одному на каждый контекст:
 
 - **Корневой `.env`** — порты для `docker-compose` и Grafana.
 - **`services/auth/.env`** — переменные Auth Service.
@@ -2393,6 +2474,7 @@ task <service-name>:migrate-create -- create_users_table
 - **`services/exercises/.env`** — переменные Exercises Service.
 - **`services/habits/.env`** — переменные Habits Service.
 - **`services/workouts/.env`** — переменные Workouts Service.
+- **`services/leaderboard/.env`** — переменные Leaderboard Service.
 
 У каждого есть шаблон `.env.example` (в той же папке). Реальные `.env` в `.gitignore` и **не коммитятся**.
 
@@ -2418,6 +2500,8 @@ task <service-name>:migrate-create -- create_users_table
 | `WORKOUTS_POSTGRES_PORT` | `5436` | Порт PostgreSQL (Workouts) на хосте |
 | `WORKOUTS_GRPC_PORT` | `50055` | Порт gRPC Workouts на хосте |
 | `WORKOUTS_HTTP_PORT` | `8085` | Порт HTTP Workouts (health/metrics/ready) на хосте |
+| `LEADERBOARD_GRPC_PORT` | `50056` | Порт gRPC Leaderboard на хосте |
+| `LEADERBOARD_HTTP_PORT` | `8086` | Порт HTTP Leaderboard (health/metrics/ready) на хосте |
 | `PROMETHEUS_PORT` | `9090` | Порт Prometheus на хосте |
 | `GRAFANA_PORT` | `3000` | Порт Grafana на хосте |
 | `GRAFANA_PASSWORD` | `admin` | Пароль администратора Grafana |
@@ -2463,6 +2547,7 @@ task <service-name>:migrate-create -- create_users_table
 | `EXERCISES_GRPC_ADDR` | `exercises-service:50053` | Адрес Exercises Service для gRPC-вызовов |
 | `HABITS_GRPC_ADDR` | `habits-service:50054` | Адрес Habits Service для gRPC-вызовов |
 | `WORKOUTS_GRPC_ADDR` | `workouts-service:50055` | Адрес Workouts Service для gRPC-вызовов |
+| `LEADERBOARD_GRPC_ADDR` | `leaderboard-service:50056` | Адрес Leaderboard Service для gRPC-вызовов |
 | `GATEWAY_TIMEOUT` | `10s` | Таймаут исходящих gRPC-запросов Gateway |
 | `TRUSTED_PROXIES` | — | CIDR-список доверенных прокси через запятую. Пусто — X-Forwarded-For игнорируется |
 | `REDIS_ADDR` | `redis-gateway:6379` | Адрес Redis (свой инстанс) внутри Docker-сети |
@@ -2540,6 +2625,21 @@ task <service-name>:migrate-create -- create_users_table
 
 Настройки Circuit Breaker и Retry (`WORKOUTS_CB_*`, `WORKOUTS_RETRY_*`) перечислены в [шаблоне окружения Workouts](services/workouts/.env.example).
 
+### `services/leaderboard/.env`
+
+| Переменная | Значение в шаблоне | Назначение |
+|---|---|---|
+| `GRPC_PORT` | `:50056` | Порт gRPC-сервера |
+| `HTTP_PORT` | `:8080` | Порт проверок состояния и метрик |
+| `WORKOUTS_GRPC_ADDR` | `workouts-service:50055` | Адрес Workouts для gRPC-вызовов |
+| `GRPC_CLIENT_TLS_MODE` | `insecure` | TLS для соединения с Workouts |
+| `LEADERBOARD_TIMEOUT` | `5s` | Таймаут одной попытки gRPC-вызова |
+| `LEADERBOARD_TOP_LIMIT` | `100` | Максимальное число участников в одном топе |
+| `LEADERBOARD_REFRESH_INTERVAL` | `1m` | Интервал обновления топов |
+| `LEADERBOARD_REFRESH_TIMEOUT` | `10s` | Таймаут обновления одного топа с учётом повторных попыток |
+
+Настройки серверного TLS, Circuit Breaker и Retry перечислены в [шаблоне окружения Leaderboard](services/leaderboard/.env.example).
+
 ### Общие настройки
 
 Логгер применяется ко всем сервисам, но переменные задаются в каждом `.env` одинаково:
@@ -2550,7 +2650,7 @@ task <service-name>:migrate-create -- create_users_table
 | `LOGGER_FORMAT` | `json` | Формат логов (`text` или `json`) |
 | `LOGGER_FOLDER` | `logs` | Папка для файлов логов |
 
-> ⚠️ Реальные `.env` **не коммитятся** в репозиторий (добавлены в `.gitignore`). Для запуска скопируйте `.env.example` в `.env` в каждой из семи папок и заполните секреты.
+> ⚠️ Реальные `.env` **не коммитятся** в репозиторий (добавлены в `.gitignore`). Для запуска скопируйте `.env.example` в `.env` в корне и в папках семи сервисов и заполните секреты.
 
 ## Architecture Decision Records
 
@@ -2583,5 +2683,6 @@ task <service-name>:migrate-create -- create_users_table
 - [ADR-023: Сервис привычек (Habits)](docs/adr/023-habits.md) — трекер привычек, стрики, отметки выполнения
 - [ADR-024: Kafka и сервис Notification](docs/adr/024-kafka-notification.md) — event bus, асинхронные уведомления
 - [ADR-025: Сервис тренировок (Workouts)](docs/adr/025-workouts.md) — тренировки, score, optimistic locking, зависимости от Profiles и Exercises
+- [ADR-026: Сервис рейтинга (Leaderboard)](docs/adr/026-leaderboard.md) — периоды UTC, снимки рейтинга и связь с Workouts
 
 Подробнее — в [docs/adr/README.md](docs/adr/README.md).

@@ -134,8 +134,8 @@ sops_mac: ENC[AES256_GCM,data:...,type:str]
 2. Обновить `.sops.yaml` — заменить `age:` в каждой creation_rule на новый публичный ключ.
 3. Перешифровать все `.env.enc`:
    ```bash
-   task sops:decrypt   # старым ключом
-   task sops:encrypt   # новым ключом
+   task sops:decrypt TARGET=all   # старым ключом
+   task sops:encrypt TARGET=all   # новым ключом
    ```
 4. Обновить `SOPS_AGE_KEY` в GitHub Secrets.
 5. Удалить старый приватный ключ локально.
@@ -214,7 +214,7 @@ attempted methods [none], no supported methods remain
 **Внедрено** (2026-10-06).
 
 - `.sops.yaml` с creation_rules для корневого и 4 сервисных `.env`.
-- Task-задачи `sops:encrypt` / `sops:decrypt` / `sops:edit`.
+- Задачи `sops:encrypt` и `sops:decrypt` принимают `TARGET=all` для всех файлов, имя сервиса для его `.env`, `root` для корневого `.env` или `rclone` для `scripts/rclone.conf`. Для редактирования зашифрованного файла есть `sops:edit`.
 - CD расшифровывает `.env.enc` на раннере и заливает `.env` на сервер через `scp-action`.
 - Приватный age-ключ — в GitHub Secrets (`SOPS_AGE_KEY`).
 - Валидация `.env` против `.env.example` в CD (см. раздел «Дополнительно»).

@@ -47,9 +47,10 @@ Workouts считает очки за период. Leaderboard обновляе
 | 6c | Leaderboard: рабочие gRPC-обработчики, мапперы и подключение клиента Workouts и воркера в bootstrap | `feat/leaderboard-grpc-and-bootstrap` | ✅ |
 | 7a | Локальный стек: Compose, Taskfile, `.env.enc` и проверка запуска вместе с Workouts | `feat/leaderboard-compose-and-ci` | ✅ |
 | 7b | CI/CD: проверка сборки, образ и деплой | `feat/leaderboard-compose-and-ci` | ✅ |
-| 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ⬜ |
-| 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ⬜ |
-| 8c | Postman, проверка деплоя, актуализация README и закрытие задачи | `feat/leaderboard-gateway` | ⬜ |
+| 8a | Gateway: gRPC-клиент Leaderboard, конфигурация и bootstrap | `feat/leaderboard-gateway` | ✅ |
+| 8b | Gateway: HTTP-хендлеры, мапперы, три маршрута и проверка `503` | `feat/leaderboard-gateway` | ✅ |
+| 8c | Postman: коллекция Leaderboard, холодный прогон и актуализация README | `feat/leaderboard-gateway` | ✅ |
+| 9 | Проверка деплоя и трёх HTTP-маршрутов на сервере, закрытие задачи Leaderboard | `docs/complete-leaderboard` | ⬜ |
 
 ## ⏭️ Следующее
 

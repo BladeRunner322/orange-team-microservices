@@ -1,0 +1,155 @@
+{
+  "info": {
+    "name": "6. Leaderboard",
+    "description": "Дневной, недельный и месячный рейтинги. Требует предварительного запуска Setup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. GET /leaderboard/daily — дневной рейтинг",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/leaderboard/daily",
+          "host": ["{{base_url}}"],
+          "path": ["leaderboard", "daily"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "    const ranking = pm.response.json();",
+              "    pm.test('Leaderboard contains valid UTC period boundaries', function () {",
+              "        const start = Date.parse(ranking.period_start);",
+              "        const end = Date.parse(ranking.period_end);",
+              "        const day = 24 * 60 * 60 * 1000;",
+              "        pm.expect(Number.isFinite(start)).to.be.true;",
+              "        pm.expect(Number.isFinite(end)).to.be.true;",
+              "        pm.expect(new Date(start).toISOString()).to.match(/T00:00:00\\.000Z$/);",
+              "        pm.expect(end - start).to.equal(day);",
+              "        pm.expect(Number.isFinite(Date.parse(ranking.updated_at))).to.be.true;",
+              "    });",
+              "    pm.test('Leaderboard entries are ranked in descending score order', function () {",
+              "        pm.expect(ranking.entries).to.be.an('array');",
+              "        ranking.entries.forEach(function (entry, index) {",
+              "            pm.expect(entry.rank).to.equal(index + 1);",
+              "            pm.expect(entry.user_id).to.be.a('string').and.not.be.empty;",
+              "            pm.expect(entry.score).to.be.a('number').and.be.above(0);",
+              "            if (index > 0) {",
+              "                pm.expect(entry.score).to.be.at.most(ranking.entries[index - 1].score);",
+              "            }",
+              "        });",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. GET /leaderboard/weekly — недельный рейтинг",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/leaderboard/weekly",
+          "host": ["{{base_url}}"],
+          "path": ["leaderboard", "weekly"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "    const ranking = pm.response.json();",
+              "    pm.test('Leaderboard contains valid UTC period boundaries', function () {",
+              "        const start = Date.parse(ranking.period_start);",
+              "        const end = Date.parse(ranking.period_end);",
+              "        const day = 24 * 60 * 60 * 1000;",
+              "        pm.expect(Number.isFinite(start)).to.be.true;",
+              "        pm.expect(Number.isFinite(end)).to.be.true;",
+              "        pm.expect(new Date(start).toISOString()).to.match(/T00:00:00\\.000Z$/);",
+              "        pm.expect(new Date(start).getUTCDay()).to.equal(1);",
+              "        pm.expect(end - start).to.equal(7 * day);",
+              "        pm.expect(Number.isFinite(Date.parse(ranking.updated_at))).to.be.true;",
+              "    });",
+              "    pm.test('Leaderboard entries are ranked in descending score order', function () {",
+              "        pm.expect(ranking.entries).to.be.an('array');",
+              "        ranking.entries.forEach(function (entry, index) {",
+              "            pm.expect(entry.rank).to.equal(index + 1);",
+              "            pm.expect(entry.user_id).to.be.a('string').and.not.be.empty;",
+              "            pm.expect(entry.score).to.be.a('number').and.be.above(0);",
+              "            if (index > 0) {",
+              "                pm.expect(entry.score).to.be.at.most(ranking.entries[index - 1].score);",
+              "            }",
+              "        });",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. GET /leaderboard/monthly — месячный рейтинг",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/leaderboard/monthly",
+          "host": ["{{base_url}}"],
+          "path": ["leaderboard", "monthly"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "    const ranking = pm.response.json();",
+              "    pm.test('Leaderboard contains valid UTC period boundaries', function () {",
+              "        const start = Date.parse(ranking.period_start);",
+              "        const end = Date.parse(ranking.period_end);",
+              "        pm.expect(Number.isFinite(start)).to.be.true;",
+              "        pm.expect(Number.isFinite(end)).to.be.true;",
+              "        pm.expect(new Date(start).toISOString()).to.match(/T00:00:00\\.000Z$/);",
+              "        const first = new Date(start);",
+              "        pm.expect(first.getUTCDate()).to.equal(1);",
+              "        pm.expect(end).to.equal(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1));",
+              "        pm.expect(Number.isFinite(Date.parse(ranking.updated_at))).to.be.true;",
+              "    });",
+              "    pm.test('Leaderboard entries are ranked in descending score order', function () {",
+              "        pm.expect(ranking.entries).to.be.an('array');",
+              "        ranking.entries.forEach(function (entry, index) {",
+              "            pm.expect(entry.rank).to.equal(index + 1);",
+              "            pm.expect(entry.user_id).to.be.a('string').and.not.be.empty;",
+              "            pm.expect(entry.score).to.be.a('number').and.be.above(0);",
+              "            if (index > 0) {",
+              "                pm.expect(entry.score).to.be.at.most(ranking.entries[index - 1].score);",
+              "            }",
+              "        });",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

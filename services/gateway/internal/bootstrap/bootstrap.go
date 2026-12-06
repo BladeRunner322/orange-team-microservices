@@ -19,8 +19,8 @@ import (
 	authhandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/auth"
 	exerciseshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/exercises"
 	habitshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/habits"
+	leaderboardhandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/leaderboard"
 	profileshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/profiles"
-	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/proxy"
 	workoutshandlers "github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/handlers/workouts"
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/middleware"
 )
@@ -29,14 +29,15 @@ var _ middleware.Limiter = (*ratelimit.Limiter)(nil)
 
 // App объединяет все компоненты Gateway.
 type App struct {
-	httpServer      *http.Server
-	logger          *logger.Logger
-	authClient      *clients.AuthClient
-	profilesClient  *clients.ProfilesClient
-	exercisesClient *clients.ExercisesClient
-	habitsClient    *clients.HabitsClient
-	workoutsClient  *clients.WorkoutsClient
-	redisClient     *redis.Client
+	httpServer        *http.Server
+	logger            *logger.Logger
+	authClient        *clients.AuthClient
+	profilesClient    *clients.ProfilesClient
+	exercisesClient   *clients.ExercisesClient
+	habitsClient      *clients.HabitsClient
+	workoutsClient    *clients.WorkoutsClient
+	leaderboardClient *clients.LeaderboardClient
+	redisClient       *redis.Client
 }
 
 // New создаёт экземпляр App, собирает все зависимости.
@@ -116,6 +117,19 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		"retry_enabled", cfg.RetryEnabled,
 	)
 
+	// 4b. gRPC-клиент к сервису Leaderboard
+	leaderboardClient, err := clients.NewLeaderboardClient(ctx, buildGRPCConfig(cfg.LeaderboardGRPCAddr, cfg))
+	if err != nil {
+		return nil, fmt.Errorf("create leaderboard client: %w", err)
+	}
+	app.leaderboardClient = leaderboardClient
+	log.Info("leaderboard gRPC client created",
+		"addr", cfg.LeaderboardGRPCAddr,
+		"timeout", cfg.Timeout,
+		"cb_enabled", cfg.CBEnabled,
+		"retry_enabled", cfg.RetryEnabled,
+	)
+
 	// 5. Redis-клиент для rate limiting
 	redisClient, err := redis.NewClient(ctx, redis.Config{
 		Addr:     cfg.RedisAddr,
@@ -144,11 +158,13 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 
 	// 8. Readiness checks (Redis + gRPC-клиенты)
 	readinessChecks := map[string]health.Check{
-		"redis":     health.RedisCheck(redisClient),
-		"auth":      authClient.IsHealthy,
-		"profiles":  profilesClient.IsHealthy,
-		"exercises": exercisesClient.IsHealthy,
-		"habits":    habitsClient.IsHealthy,
+		"redis":       health.RedisCheck(redisClient),
+		"auth":        authClient.IsHealthy,
+		"profiles":    profilesClient.IsHealthy,
+		"exercises":   exercisesClient.IsHealthy,
+		"habits":      habitsClient.IsHealthy,
+		"workouts":    workoutsClient.IsHealthy,
+		"leaderboard": leaderboardClient.IsHealthy,
 	}
 
 	// 9. Роутер
@@ -218,9 +234,9 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Delete("/workouts/{workoutId}/exercises/{exerciseId}", workoutshandlers.DeleteWorkoutExerciseHandler(workoutsClient))
 
 		// Leaderboard
-		r.Get("/leaderboard/daily", proxy.Handler)
-		r.Get("/leaderboard/weekly", proxy.Handler)
-		r.Get("/leaderboard/monthly", proxy.Handler)
+		r.Get("/leaderboard/daily", leaderboardhandlers.GetDailyHandler(leaderboardClient))
+		r.Get("/leaderboard/weekly", leaderboardhandlers.GetWeeklyHandler(leaderboardClient))
+		r.Get("/leaderboard/monthly", leaderboardhandlers.GetMonthlyHandler(leaderboardClient))
 	})
 
 	// 13. Admin-only маршруты (RBAC: role == admin)
@@ -281,6 +297,10 @@ func (a *App) Close() {
 
 	if a.workoutsClient != nil {
 		a.workoutsClient.Close()
+	}
+
+	if a.leaderboardClient != nil {
+		a.leaderboardClient.Close()
 	}
 
 	if a.redisClient != nil {
