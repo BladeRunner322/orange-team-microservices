@@ -1,0 +1,153 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #24231f;
+  background: #f7f6f2;
+  font-synthesis: none;
+  --accent: #ff6a36;
+  --accent-ink: #a63414;
+  --muted: #65625b;
+  --line: #e8e4dc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.brand {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.65rem;
+  color: #23221f;
+  font-size: 1.24rem;
+  font-weight: 850;
+  letter-spacing: -0.07em;
+  text-decoration: none;
+}
+
+.brand-secondary {
+  margin-left: 0.17em;
+  color: #686258;
+  font-weight: 600;
+}
+
+.brand-mark {
+  display: grid;
+  width: 2.45rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 0.8rem;
+  background: var(--accent);
+}
+
+.brand-mark::after {
+  width: 1.1rem;
+  height: 1.25rem;
+  background: #24231f;
+  clip-path: polygon(55% 0, 100% 0, 67% 42%, 100% 42%, 30% 100%, 48% 57%, 0 57%);
+  content: '';
+}
+
+.app-shell {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+}
+
+.app-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4rem;
+  padding: 2rem 1.25rem;
+  border-right: 1px solid var(--line);
+  background: #fffdfa;
+}
+
+.app-nav {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-nav a,
+.app-login-link {
+  display: block;
+  border-radius: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.93rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.app-nav a:hover,
+.app-login-link:hover {
+  background: #f5f0e9;
+  color: #24231f;
+}
+
+.app-nav a[aria-current='page'] {
+  color: var(--accent-ink);
+  background: #ffede2;
+}
+
+.app-login-link {
+  margin-top: auto;
+}
+
+.app-main {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 3.8vw, 3.75rem);
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+  }
+
+  .app-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.85rem;
+    align-items: center;
+    padding: 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-header nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .app-nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .app-nav a {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .app-login-link {
+    margin: 0;
+  }
+}
