@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import { requestJSON } from './api'
 import { AuthPage } from './auth'
-import type { LoginAccount } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
 import './app.css'
@@ -13,7 +13,12 @@ const sections = [
   { path: '/profile', title: 'Профиль' },
 ]
 
-function AppLayout({ account }: { account: LoginAccount | null }) {
+type Account = {
+  accessToken: string
+  fullName: string | null
+}
+
+function AppLayout({ account }: { account: Account | null }) {
   const accountName = account?.fullName ?? 'Аккаунт'
 
   return (
@@ -50,12 +55,45 @@ function AppLayout({ account }: { account: LoginAccount | null }) {
 }
 
 export function App() {
-  const [account, setAccount] = useState<LoginAccount | null>(null)
+  const [account, setAccount] = useState<Account | null>(null)
+  const accessToken = account?.accessToken
+
+  useEffect(() => {
+    if (!accessToken) {
+      return
+    }
+
+    const controller = new AbortController()
+    requestJSON('/account/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    }).then((response) => {
+      if (
+        controller.signal.aborted || !response || typeof response !== 'object' ||
+        !('full_name' in response) || typeof response.full_name !== 'string'
+      ) {
+        return
+      }
+
+      const fullName = response.full_name.trim()
+      if (fullName) {
+        setAccount((current) => current?.accessToken === accessToken ? { ...current, fullName } : current)
+      }
+    }).catch(() => {
+      // При недоступности имени в панели остаётся подпись «Аккаунт».
+    })
+
+    return () => controller.abort()
+  }, [accessToken])
+
+  function signIn(accessToken: string) {
+    setAccount((current) => current?.accessToken === accessToken ? current : { accessToken, fullName: null })
+  }
 
   return (
     <Routes>
       <Route index element={<Navigate to={account ? '/leaderboard' : '/login'} replace />} />
-      <Route path="/login" element={<AuthPage key="login" mode="login" onLogin={setAccount} />} />
+      <Route path="/login" element={<AuthPage key="login" mode="login" onLogin={signIn} />} />
       <Route path="/register" element={<AuthPage key="register" mode="register" />} />
       <Route element={<AppLayout account={account} />}>
         <Route path="/leaderboard" element={<LeaderboardPage />} />

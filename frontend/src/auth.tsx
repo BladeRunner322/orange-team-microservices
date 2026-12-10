@@ -5,19 +5,9 @@ import { ApiError, requestJSON } from './api'
 import { Brand } from './brand'
 import './login.css'
 
-export type LoginAccount = {
-  accessToken: string
-  fullName: string | null
-}
-
 type AuthPageProps =
-  | { mode: 'login'; onLogin: (account: LoginAccount) => void }
+  | { mode: 'login'; onLogin: (accessToken: string) => void }
   | { mode: 'register' }
-
-type RegistrationState = {
-  email: string
-  fullName: string
-}
 
 export function AuthPage(props: AuthPageProps) {
   const isRegister = props.mode === 'register'
@@ -27,7 +17,7 @@ export function AuthPage(props: AuthPageProps) {
   const pendingRequest = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
-  const registration = location.state?.registration as RegistrationState | undefined
+  const registered = location.state?.registered === true
 
   useEffect(() => {
     return () => pendingRequest.current?.abort()
@@ -56,20 +46,13 @@ export function AuthPage(props: AuthPageProps) {
 
     try {
       if (props.mode === 'register') {
-        const response = await requestJSON('/register', {
+        await requestJSON('/register', {
           method: 'POST',
           json: { email, password, full_name: fullName },
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
-          const registeredName = response && typeof response === 'object' &&
-            'full_name' in response && typeof response.full_name === 'string'
-            ? response.full_name.trim()
-            : ''
-          navigate('/login', {
-            replace: true,
-            state: { registration: { email, fullName: registeredName || fullName } },
-          })
+          navigate('/login', { replace: true, state: { registered: true } })
         }
       } else {
         const response = await requestJSON('/login', {
@@ -79,10 +62,7 @@ export function AuthPage(props: AuthPageProps) {
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
-          props.onLogin({
-            accessToken: readAccessToken(response),
-            fullName: registration?.email === email ? registration.fullName : null,
-          })
+          props.onLogin(readAccessToken(response))
           navigate('/leaderboard', { replace: true })
         }
       }
@@ -104,7 +84,7 @@ export function AuthPage(props: AuthPageProps) {
         <Brand />
         <div className="login-content">
           <h1>{isRegister ? 'Регистрация' : 'Вход в приложение'}</h1>
-          {!isRegister && registration && !errorMessage && (
+          {!isRegister && registered && !errorMessage && (
             <p className="login-feedback" role="status">Аккаунт создан. Войдите с указанными почтой и паролем.</p>
           )}
 
