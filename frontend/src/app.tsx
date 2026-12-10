@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import { AuthPage } from './auth'
+import type { LoginAccount } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
-import { LoginPage } from './login'
 import './app.css'
 
 const sections = [
@@ -11,11 +13,13 @@ const sections = [
   { path: '/profile', title: 'Профиль' },
 ]
 
-function AppLayout() {
+function AppLayout({ account }: { account: LoginAccount | null }) {
+  const accountName = account?.fullName ?? 'Аккаунт'
+
   return (
     <div className="app-shell">
       <header className="app-header">
-        <Brand />
+        <Brand to="/leaderboard" />
         <nav aria-label="Основная навигация">
           <ul className="app-nav">
             <li><NavLink to="/leaderboard">Рейтинг</NavLink></li>
@@ -26,7 +30,16 @@ function AppLayout() {
             ))}
           </ul>
         </nav>
-        <Link className="app-login-link" to="/login">Вход <span aria-hidden="true">↗</span></Link>
+        {account ? (
+          <div className="app-account">
+            <span className="app-account-avatar" aria-hidden="true">
+              {Array.from(accountName)[0]?.toLocaleUpperCase()}
+            </span>
+            <span className="app-account-name" title={accountName}>{accountName}</span>
+          </div>
+        ) : (
+          <Link className="app-login-link" to="/login">Вход <span aria-hidden="true">↗</span></Link>
+        )}
       </header>
 
       <main className="app-main">
@@ -37,21 +50,15 @@ function AppLayout() {
 }
 
 export function App() {
+  const [account, setAccount] = useState<LoginAccount | null>(null)
+
   return (
     <Routes>
-      <Route index element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<AppLayout />}>
+      <Route index element={<Navigate to={account ? '/leaderboard' : '/login'} replace />} />
+      <Route path="/login" element={<AuthPage key="login" mode="login" onLogin={setAccount} />} />
+      <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+      <Route element={<AppLayout account={account} />}>
         <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route
-          path="/register"
-          element={
-            <>
-              <h1>Регистрация</h1>
-              <Link to="/login">Ко входу</Link>
-            </>
-          }
-        />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<h1>{title}</h1>} />
         ))}
