@@ -31,3 +31,14 @@ export function refreshAccessToken(): Promise<string | null> {
 
   return pendingRefresh
 }
+
+export async function logout(): Promise<void> {
+  try {
+    await requestJSON('/logout', { method: 'POST', headers: csrfHeaders })
+  } catch (error) {
+    // Gateway возвращает 401, когда у браузера уже нет refresh cookie.
+    if (!(error instanceof ApiError && error.status === 401)) {
+      throw error
+    }
+  }
+}

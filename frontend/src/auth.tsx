@@ -7,7 +7,7 @@ import { csrfHeaders, readAccessToken } from './session'
 import './login.css'
 
 type AuthPageProps =
-  | { mode: 'login'; onLogin: (accessToken: string) => void }
+  | { mode: 'login'; onLogin: (accessToken: string) => void; retryLogout?: () => void }
   | { mode: 'register' }
 
 export function AuthPage(props: AuthPageProps) {
@@ -89,6 +89,14 @@ export function AuthPage(props: AuthPageProps) {
           <h1>{isRegister ? 'Регистрация' : 'Вход в приложение'}</h1>
           {!isRegister && registered && !errorMessage && (
             <p className="login-feedback" role="status">Аккаунт создан. Войдите с указанными почтой и паролем.</p>
+          )}
+          {props.mode === 'login' && props.retryLogout && (
+            <div>
+              <p className="login-error" role="alert">Сервер не подтвердил выход из аккаунта.</p>
+              <button className="login-retry-logout" type="button" onClick={props.retryLogout}>
+                Повторить выход
+              </button>
+            </div>
           )}
 
           <form

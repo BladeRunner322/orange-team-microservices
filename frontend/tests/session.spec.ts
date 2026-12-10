@@ -15,15 +15,31 @@ async function mockGateway(page: Page) {
     const { pathname } = new URL(request.url())
     const postWithCSRF = request.method() === 'POST' && request.headers()['x-csrf-protection'] === '1'
 
-    if (pathname === '/api/refresh') {
-      refreshRequests++
+    if (pathname === '/api/refresh' || pathname === '/api/logout') {
+      const refreshing = pathname === '/api/refresh'
+      if (refreshing) {
+        refreshRequests++
+      }
       const cookie = (await request.headerValue('cookie')) ?? ''
+      const refreshCookie = cookie.split('; ').find((part) => part.startsWith('refresh_token='))
       if (!postWithCSRF) {
         await route.fulfill({ status: 403, json: { error: 'invalid CSRF protection header' } })
         return
       }
-      if (!cookie.split('; ').includes(`refresh_token=${validRefresh}`)) {
-        await route.fulfill({ status: 401, json: { error: 'invalid refresh token' } })
+      if (!refreshCookie) {
+        await route.fulfill({ status: 401, json: { error: 'missing refresh token' } })
+        return
+      }
+      if (refreshCookie !== `refresh_token=${validRefresh}`) {
+        await route.fulfill({ status: refreshing ? 401 : 400, json: { error: 'invalid refresh token' } })
+        return
+      }
+      if (!refreshing) {
+        validRefresh = 'logged-out'
+        await route.fulfill({
+          headers: { 'Set-Cookie': 'refresh_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' },
+          json: { status: 'logged out' },
+        })
         return
       }
     } else if (pathname === '/api/account/me') {
@@ -107,4 +123,56 @@ test('после сетевого сбоя восстановление можн
 
   await expect(page).toHaveURL(/\/app\/profile$/)
   await expect(page.getByText(fullName, { exact: true })).toBeVisible()
+})
+
+test('выход удаляет cookie и закрывает доступ к защищённой странице', async ({ page, context }) => {
+  await mockGateway(page)
+  await page.goto('/app/login')
+  await signIn(page)
+  await expect(page.getByText(fullName, { exact: true })).toBeVisible()
+  expect((await context.cookies()).some(({ name }) => name === 'refresh_token')).toBe(true)
+
+  const [avatar, name, button] = await page.locator('.app-account > *').evaluateAll(
+    (elements) => elements.map((element) => {
+      const { top, left, right, height } = element.getBoundingClientRect()
+      return { left, right, center: top + height / 2 }
+    }),
+  )
+  expect(name.center).toBeCloseTo(avatar.center, 0)
+  expect(button.center).toBeCloseTo(name.center, 0)
+  expect(button.left).toBeGreaterThan(name.right)
+
+  const logoutButton = page.getByRole('button', { name: 'Выйти из аккаунта', exact: true })
+  const tooltip = page.getByText('Выйти из аккаунта', { exact: true })
+  await expect(tooltip).toBeHidden()
+  await logoutButton.hover()
+  await expect(tooltip).toBeVisible()
+  await logoutButton.click()
+  await expect(page).toHaveURL(/\/app\/login$/)
+  await expect(page.getByText(fullName, { exact: true })).toHaveCount(0)
+  expect((await context.cookies()).some(({ name }) => name === 'refresh_token')).toBe(false)
+
+  await page.goto('/app/profile')
+  await expect(page).toHaveURL(/\/app\/login$/)
+  await expect(page.getByRole('heading', { name: 'Вход в приложение' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Профиль' })).toHaveCount(0)
+})
+
+test('при ошибке выхода сессия очищается локально и запрос можно повторить', async ({ page, context }) => {
+  await mockGateway(page)
+  await page.route('**/api/logout', (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await page.goto('/app/login')
+  await signIn(page)
+  await expect(page.getByText(fullName, { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
+  await expect(page).toHaveURL(/\/app\/login$/)
+  await expect(page.getByRole('alert')).toHaveText('Сервер не подтвердил выход из аккаунта.')
+  await expect(page.getByText(fullName, { exact: true })).toHaveCount(0)
+  expect((await context.cookies()).some(({ name }) => name === 'refresh_token')).toBe(true)
+
+  await page.getByRole('button', { name: 'Повторить выход' }).click()
+  await expect(page.getByRole('heading', { name: 'Вход в приложение' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect((await context.cookies()).some(({ name }) => name === 'refresh_token')).toBe(false)
 })

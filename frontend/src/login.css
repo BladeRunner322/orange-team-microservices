@@ -126,6 +126,18 @@
   text-underline-offset: 0.22em;
 }
 
+.login-retry-logout {
+  margin-top: 0.35rem;
+  border: 0;
+  padding: 0;
+  color: var(--accent-ink);
+  background: transparent;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
 .login-visual {
   display: flex;
   align-self: center;

@@ -39,6 +39,7 @@
 - [Бэкапы](#бэкапы)
 - [Тестирование](#тестирование)
   - [Postman-коллекции](#postman-коллекции)
+  - [Браузерные тесты фронтенда](#браузерные-тесты-фронтенда)
 - [Управление миграциями](#управление-миграциями)
 - [Переменные окружения](#переменные-окружения)
 - [Architecture Decision Records](#architecture-decision-records)
@@ -1361,6 +1362,7 @@ curl http://localhost:8081/metrics
 | POST | `/login` | Вход, access-токен в JSON и refresh cookie | ❌ | — |
 | POST | `/refresh` | Новый access-токен и ротация refresh cookie | ❌ | — |
 | POST | `/logout` | Отзыв refresh-токена и удаление cookie | ❌ | — |
+| GET | `/account/me` | Имя текущего аккаунта → Auth.GetAccountName | ✅ | — |
 | GET | `/users/me` | Профиль и балл за тренировки → Profiles.GetMyProfile + Workouts.GetUserScore | ✅ | — |
 | PATCH | `/users/me` | Обновление профиля → Profiles.PatchMyProfile | ✅ | — |
 | DELETE | `/users/me` | Удаление профиля → Profiles.DeleteMyProfile | ✅ | — |
@@ -1405,12 +1407,15 @@ curl http://localhost:8081/metrics
 | `POST /login` | `email` и `password` в JSON | `200`, `access_token` и `token_type` в JSON, `Set-Cookie` с refresh-токеном |
 | `POST /refresh` | Refresh cookie, пустое тело | `200`, новый `access_token` и `token_type` в JSON, `Set-Cookie` с новым refresh-токеном |
 | `POST /logout` | Refresh cookie, пустое тело | `200`, `{"status":"logged out"}` и удаление cookie через `Set-Cookie` |
+| `GET /account/me` | `Authorization: Bearer <access_token>` | `200`, имя текущего аккаунта в JSON, например `{"full_name":"Мария Иванова"}` |
 
 **Несовместимое изменение.** URL сохранены. После деплоя клиенты должны сохранять refresh-токен из `Set-Cookie` и передавать его только в cookie `refresh_token`. Контракт gRPC Auth сохраняет пару токенов.
 
 Gateway устанавливает `HttpOnly`, `SameSite=Lax` и `Path=/`. На сервере также устанавливается `Secure`. Атрибут `HttpOnly` закрывает доступ из JavaScript. Для защищённых запросов клиент использует access-токен из JSON.
 
 Все три POST-запроса требуют `X-CSRF-Protection: 1`. Если присутствует `Origin`, Gateway сверяет его с `GATEWAY_AUTH_TRUSTED_ORIGINS` и возвращает `403` при несовпадении. Отсутствующий или неверный служебный заголовок также даёт `403`. `curl`, Postman и smoke-тест отправляют служебный заголовок и могут работать без `Origin`.
+
+Фронтенд вызывает `GET /api/account/me` после входа и восстановления сессии, чтобы показать имя и инициал в боковой панели. Gateway определяет пользователя по access-токену и получает имя из Auth. При отсутствующем или недействительном токене маршрут возвращает `401`.
 
 ### Refresh tokens flow
 
@@ -2345,7 +2350,7 @@ Postman-тесты разбиты по сервисам. `Setup` регистр�
 | `env.example.json` | Шаблон environment: `base_url=http://localhost:8081` (Docker), токены, id. При первом запуске `run.sh` копирует его в `env.json`. | — (используется через `env.json`) |
 | `run.sh` | Скрипт для автоматического прогона всех коллекций по порядку через Newman (`npx newman`). | — |
 | `setup_collection.json` | Регистрация юзера, логин юзера, логин админа. Пишет `accessToken`, `adminToken`, `userId` в environment. | 1 |
-| `auth_collection.json` | Вход, ротация refresh cookie, выход, негативные сценарии. | 2 |
+| `auth_collection.json` | Вход, ротация refresh cookie, имя текущего аккаунта, выход и негативные сценарии. | 2 |
 | `profiles_collection.json` | `/users/me`: lazy-create, patch, null-сброс, delete. | 3 |
 | `exercises_collection.json` | Exercises: CRUD + RBAC. | 4 |
 | `habits_collection.json` | Habits: CRUD + отметки + стрики. | 5 |
@@ -2383,7 +2388,7 @@ task postman -- setup auth rate_limit
 **Что покрыто:**
 
 - **Setup** — регистрация, вход юзера и админа, проверка выдачи refresh cookie при входе юзера.
-- **Auth** — вход, ротация refresh cookie и её удаление при выходе, обновление после выхода и с недействительным refresh-токеном → 401, защищённые маршруты без access-токена или с недействительным → 401.
+- **Auth** — вход, ротация refresh cookie и её удаление при выходе. С access-токеном из `/refresh` маршрут `GET /account/me` возвращает имя, указанное при регистрации. Коллекция проверяет ответы `401` при обновлении после выхода или с недействительным refresh-токеном, запросе к `/account/me` без токена и запросе к `/users/me` без токена или с недействительным access-токеном.
 - **Profiles** — GET (lazy-create, `profile_completed=false`), PATCH (все 4 поля, частичный патч, null-сброс, невалидный weight → 400), DELETE → 204, повторный GET после DELETE (снова пустой).
 - **Exercises** — RBAC (`POST` от user → 403), POST (admin, success + duplicate → 409 + validation → 400), GET (список, по id, not found → 404), PATCH (admin: difficulty, name), DELETE (admin: 204, повторный → 204, soft delete через `is_deleted=true`).
 - **Habits** — GET (пустой список), POST (success + validation → 400 + duplicate → 409), GET (список, по id, not found → 404), PATCH (name), POST `/complete` (сегодня → 204, повторно → идемпотентно, будущее → 400), GET `/completions` (история + invalid period → 400), DELETE `/complete` → `completed_today=false`, DELETE (204 + идемпотентный повтор + deleted not in list).
@@ -2451,6 +2456,22 @@ task postman -- setup auth rate_limit
 4. Должно быть `totalPass: 9`, `totalFail: 0`.
 
 > ⚠️ Коллекция рассчитана на пустое ведро. Если запустить её дважды подряд — второй раз начнётся с уже исчерпанного ведра. Pre-request генерирует уникальный email, поэтому повторный запуск сработает корректно.
+
+### Браузерные тесты фронтенда
+
+Playwright запускает Vite и подменяет ответы Gateway. Тесты проверяют вход с возвратом на запрошенную страницу, восстановление сессии и имени после перезагрузки, истечение сессии, повтор после сетевого сбоя и выход. Для запуска из корня проекта установите зависимости и Chromium:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:browser
+```
+
+Если Google Chrome уже установлен, после `npm --prefix frontend ci` можно запустить тесты в нём:
+
+```bash
+PLAYWRIGHT_CHANNEL=chrome npm --prefix frontend run test:browser
+```
 
 ## Управление миграциями
 

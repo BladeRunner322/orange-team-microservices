@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
-import { refreshAccessToken } from './session'
+import { logout, refreshAccessToken } from './session'
 import './app.css'
 
 const sections = [
@@ -20,10 +20,10 @@ type Account = {
 }
 
 type Session =
-  | { status: 'restoring' | 'anonymous' | 'unavailable' }
+  | { status: 'restoring' | 'anonymous' | 'unavailable' | 'signingOut' | 'logoutFailed' }
   | { status: 'authenticated'; account: Account }
 
-function AppLayout({ account }: { account: Account }) {
+function AppLayout({ account, onLogout }: { account: Account; onLogout: () => void }) {
   const accountName = account.fullName ?? 'Аккаунт'
 
   return (
@@ -45,6 +45,19 @@ function AppLayout({ account }: { account: Account }) {
             {Array.from(accountName)[0]?.toLocaleUpperCase()}
           </span>
           <span className="app-account-name" title={accountName}>{accountName}</span>
+          <button
+            className="app-account-logout"
+            type="button"
+            aria-label="Выйти из аккаунта"
+            onClick={onLogout}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1v-1" />
+              <path d="M9 12h12m-4-4 4 4-4 4" />
+            </svg>
+            <span className="app-account-logout-tooltip" aria-hidden="true">Выйти из аккаунта</span>
+          </button>
         </div>
       </header>
 
@@ -58,6 +71,7 @@ function AppLayout({ account }: { account: Account }) {
 export function App() {
   const [session, setSession] = useState<Session>({ status: 'restoring' })
   const location = useLocation()
+  const navigate = useNavigate()
   const restoring = session.status === 'restoring'
   const account = session.status === 'authenticated' ? session.account : null
   const accessToken = account?.accessToken
@@ -130,8 +144,23 @@ export function App() {
     setSession({ status: 'authenticated', account: { accessToken, fullName: null } })
   }
 
+  async function signOut() {
+    setSession({ status: 'signingOut' })
+    try {
+      await logout()
+      setSession({ status: 'anonymous' })
+    } catch {
+      setSession({ status: 'logoutFailed' })
+    }
+    navigate('/login', { replace: true })
+  }
+
   if (restoring) {
     return <main className="app-main"><p role="status">Восстанавливаем сессию…</p></main>
+  }
+
+  if (session.status === 'signingOut') {
+    return <main className="app-main"><p role="status">Завершаем сессию…</p></main>
   }
 
   if (session.status === 'unavailable') {
@@ -151,12 +180,17 @@ export function App() {
       <Route index element={<Navigate to={account ? '/leaderboard' : '/login'} replace />} />
       <Route path="/login" element={account
         ? <Navigate to={afterLogin} replace />
-        : <AuthPage key="login" mode="login" onLogin={signIn} />} />
+        : <AuthPage
+            key="login"
+            mode="login"
+            onLogin={signIn}
+            retryLogout={session.status === 'logoutFailed' ? signOut : undefined}
+          />} />
       <Route path="/register" element={account
         ? <Navigate to="/leaderboard" replace />
         : <AuthPage key="register" mode="register" />} />
       <Route element={account
-        ? <AppLayout account={account} />
+        ? <AppLayout account={account} onLogout={signOut} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         {sections.map(({ path, title }) => (
