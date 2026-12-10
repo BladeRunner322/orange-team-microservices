@@ -38,6 +38,10 @@ func (m *mockAuthClient) Logout(ctx context.Context, refreshToken string) error 
 	return errors.New("not implemented")
 }
 
+func (m *mockAuthClient) GetAccountName(_ context.Context, _ string) (string, error) {
+	return "", errors.New("not implemented")
+}
+
 func (m *mockAuthClient) Close() {}
 
 // nextHandler возвращает простой handler, который отвечает 200.

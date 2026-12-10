@@ -193,9 +193,12 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Use(rateLimitPublic)
 
 		r.Post("/register", authhandlers.RegisterHandler(authClient))
-		r.Post("/login", authhandlers.LoginHandler(authClient))
-		r.Post("/refresh", authhandlers.RefreshHandler(authClient))
-		r.Post("/logout", authhandlers.LogoutHandler(authClient))
+
+		sessionRoutes := r.With(middleware.CSRFMiddleware(cfg.AuthTrustedOrigins))
+		cookieMaxAge := int(cfg.RefreshTokenTTL.Seconds())
+		sessionRoutes.Post("/login", authhandlers.LoginHandler(authClient, cookieMaxAge, cfg.AuthCookieSecure))
+		sessionRoutes.Post("/refresh", authhandlers.RefreshHandler(authClient, cookieMaxAge, cfg.AuthCookieSecure))
+		sessionRoutes.Post("/logout", authhandlers.LogoutHandler(authClient, cfg.AuthCookieSecure))
 	})
 
 	// 12. Защищённые маршруты (обычные пользователи, без RBAC)
@@ -203,7 +206,10 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Use(middleware.AuthMiddleware(authClient))
 		r.Use(middleware.RateLimitMiddleware(limiter, trustedProxies, cfg.RateLimit, log))
 
-		// Users
+		// Аккаунт (Auth)
+		r.Get("/account/me", authhandlers.GetAccountHandler(authClient))
+
+		// Профиль пользователя (Profiles)
 		r.Get("/users/me", profileshandlers.GetUserHandler(profilesClient, workoutsClient))
 		r.Patch("/users/me", profileshandlers.PatchUserHandler(profilesClient))
 		r.Delete("/users/me", profileshandlers.DeleteUserHandler(profilesClient))

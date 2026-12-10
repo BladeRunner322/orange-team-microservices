@@ -84,6 +84,7 @@ func New(cfg config.Config, log *logger.Logger) (*App, error) {
 	validateUC := usecases.NewValidateToken(tokenManager, log)
 	refreshUC := usecases.NewRefreshToken(refreshRepo, repo, tokenManager, cfg.RefreshTokenTTL, log)
 	logoutUC := usecases.NewLogout(refreshRepo, log)
+	getAccountNameUC := usecases.NewGetAccountName(repo, log)
 	log.Info("use cases initialized")
 
 	// ============================================================
@@ -111,7 +112,14 @@ func New(cfg config.Config, log *logger.Logger) (*App, error) {
 	}
 
 	// Регистрация gRPC-сервиса
-	auth.RegisterAuthServiceServer(s, authgrpc.NewServer(registerUC, loginUC, validateUC, refreshUC, logoutUC))
+	auth.RegisterAuthServiceServer(s, authgrpc.NewServer(
+		registerUC,
+		loginUC,
+		validateUC,
+		refreshUC,
+		logoutUC,
+		getAccountNameUC,
+	))
 	log.Info("gRPC server registered")
 
 	// ============================================================

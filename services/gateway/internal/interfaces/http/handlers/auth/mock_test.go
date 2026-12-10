@@ -8,11 +8,12 @@ import (
 )
 
 type mockAuthClient struct {
-	registerFunc     func(ctx context.Context, email, password, fullName string) (*authpb.RegisterResponse, error)
-	loginFunc        func(ctx context.Context, email, password string) (*authpb.LoginResponse, error)
-	validateFunc     func(ctx context.Context, token string) (ports.UserInfo, error)
-	refreshTokenFunc func(ctx context.Context, refreshToken string) (*authpb.RefreshTokenResponse, error)
-	logoutFunc       func(ctx context.Context, refreshToken string) error
+	registerFunc       func(ctx context.Context, email, password, fullName string) (*authpb.RegisterResponse, error)
+	loginFunc          func(ctx context.Context, email, password string) (*authpb.LoginResponse, error)
+	validateFunc       func(ctx context.Context, token string) (ports.UserInfo, error)
+	refreshTokenFunc   func(ctx context.Context, refreshToken string) (*authpb.RefreshTokenResponse, error)
+	logoutFunc         func(ctx context.Context, refreshToken string) error
+	getAccountNameFunc func(ctx context.Context, userID string) (string, error)
 }
 
 func (m *mockAuthClient) Register(ctx context.Context, email, password, fullName string) (*authpb.RegisterResponse, error) {
@@ -52,6 +53,13 @@ func (m *mockAuthClient) Logout(ctx context.Context, refreshToken string) error 
 		return m.logoutFunc(ctx, refreshToken)
 	}
 	return nil
+}
+
+func (m *mockAuthClient) GetAccountName(ctx context.Context, userID string) (string, error) {
+	if m.getAccountNameFunc != nil {
+		return m.getAccountNameFunc(ctx, userID)
+	}
+	return "Test User", nil
 }
 
 func (m *mockAuthClient) Close() {}

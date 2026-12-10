@@ -39,6 +39,7 @@
 - [Бэкапы](#бэкапы)
 - [Тестирование](#тестирование)
   - [Postman-коллекции](#postman-коллекции)
+  - [Браузерные тесты фронтенда](#браузерные-тесты-фронтенда)
 - [Управление миграциями](#управление-миграциями)
 - [Переменные окружения](#переменные-окружения)
 - [Architecture Decision Records](#architecture-decision-records)
@@ -135,6 +136,7 @@ cp services/leaderboard/.env.example services/leaderboard/.env
 - `LEADERBOARD_GRPC_ADDR` — адрес Leaderboard Service в Docker (`leaderboard-service:50056`)
 - `GRPC_CLIENT_TLS_MODE` — режим TLS для исходящих gRPC-соединений (`disabled` / `insecure` / `verify`). По умолчанию `insecure` — для self-signed сертификатов в dev/staging.
 - `REDIS_PASSWORD` — пароль для Redis (rate limiting, можно тот же или отдельный)
+- Для примеров и тестов по локальному HTTP установите `GATEWAY_AUTH_COOKIE_SECURE=false`. Для Vite добавьте `GATEWAY_AUTH_TRUSTED_ORIGINS=http://localhost:5173`, если открываете приложение по этому адресу. На сервере оставьте `GATEWAY_AUTH_COOKIE_SECURE=true` и укажите публичный HTTPS-origin, например `https://sololevelingms.duckdns.org`. Список настроек приведён в [справочнике Gateway](#servicesgatewayenv).
 - `TRUSTED_PROXIES` — CIDR-список доверенных прокси через запятую. **В проде обязательно.** Если пусто, `X-Forwarded-For` игнорируется, и IP клиента берётся из `RemoteAddr` — а там в проде всегда IP Caddy, а не клиента. Следствие: rate limit по IP (`/refresh` — 20/мин) становится общим для всех клиентов сразу. В docker-стеке проекта значение — subnet docker-сети: `docker network inspect orange-team-microservices_default | grep Subnet`, обычно `172.18.0.0/16`. См. [ADR-016](docs/adr/016-network-security.md).
 
 **В `services/profiles/.env`:**
@@ -268,32 +270,45 @@ grpcurl -insecure -d '{"email":"test@example.com","password":"password123"}' loc
 ```
 
 **Через Gateway (HTTP):**
+
+Если пользователь уже создан в примере с gRPC, переходите сразу к входу.
+
 ```bash
 curl -X POST http://localhost:8081/register -H "Content-Type: application/json" -d '{"email":"test@example.com","password":"password123","full_name":"Test User"}'
 ```
+
 ```bash
-curl -X POST http://localhost:8081/login -H "Content-Type: application/json" -d '{"email":"test@example.com","password":"password123"}'
+COOKIE_JAR=$(mktemp)
+curl -fsS -X POST http://localhost:8081/login \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Protection: 1" \
+  -c "$COOKIE_JAR" \
+  -d '{"email":"test@example.com","password":"password123"}'
 ```
 
 7. Протестируйте обновление токена и logout
 
-После логина ты получил `refresh_token`. Используй его для обновления пары токенов.
+Gateway вернул `access_token` и `token_type` в JSON, а `curl` сохранил refresh cookie из `Set-Cookie`. Выполните следующие команды в той же оболочке, чтобы использовать тот же файл cookie.
 
 **Refresh (rotation):**
 
 ```bash
-curl -X POST http://localhost:8081/refresh -H "Content-Type: application/json" -d '{"refresh_token": "<refresh_token_из_логина>"}'
+curl -fsS -X POST http://localhost:8081/refresh \
+  -H "X-CSRF-Protection: 1" \
+  -b "$COOKIE_JAR" -c "$COOKIE_JAR"
 ```
 
-Ожидаемый ответ: новая пара `access_token` + `refresh_token`. Старый refresh становится невалидным.
+В JSON приходит новый `access_token` с `token_type`. Gateway заменяет refresh cookie, а старый refresh-токен становится недействительным.
 
 **Logout:**
 
 ```bash
-curl -X POST http://localhost:8081/logout -H "Content-Type: application/json" -d '{"refresh_token": "<refresh_token>"}'
+curl -fsS -X POST http://localhost:8081/logout \
+  -H "X-CSRF-Protection: 1" \
+  -b "$COOKIE_JAR" -c "$COOKIE_JAR"
 ```
 
-Ожидаемый ответ: `{"status":"logged out"}`. После этого refresh-токен недействителен.
+Ожидаемый ответ — `{"status":"logged out"}`. Gateway отзывает токен и удаляет cookie. После проверки удалите временный файл командой `rm -f -- "$COOKIE_JAR"`.
 
 ## Структура проекта
 ```
@@ -1341,12 +1356,13 @@ curl http://localhost:8081/metrics
 
 #### Маршруты
 
-| Метод | Путь | Назначение | Требует токен | Роль |
+| Метод | Путь | Назначение | Требует access-токен | Роль |
 |-------|------|------------|----------------|------|
 | POST | `/register` | Регистрация | ❌ | — |
-| POST | `/login` | Логин (access + refresh) | ❌ | — |
-| POST | `/refresh` | Обновление пары токенов (rotation) | ❌ | — |
-| POST | `/logout` | Отзыв refresh-токена | ❌ | — |
+| POST | `/login` | Вход, access-токен в JSON и refresh cookie | ❌ | — |
+| POST | `/refresh` | Новый access-токен и ротация refresh cookie | ❌ | — |
+| POST | `/logout` | Отзыв refresh-токена и удаление cookie | ❌ | — |
+| GET | `/account/me` | Имя текущего аккаунта → Auth.GetAccountName | ✅ | — |
 | GET | `/users/me` | Профиль и балл за тренировки → Profiles.GetMyProfile + Workouts.GetUserScore | ✅ | — |
 | PATCH | `/users/me` | Обновление профиля → Profiles.PatchMyProfile | ✅ | — |
 | DELETE | `/users/me` | Удаление профиля → Profiles.DeleteMyProfile | ✅ | — |
@@ -1376,34 +1392,37 @@ curl http://localhost:8081/metrics
 | GET | `/leaderboard/weekly` | Недельный рейтинг → Leaderboard.GetWeekly | ✅ | — |
 | GET | `/leaderboard/monthly` | Месячный рейтинг → Leaderboard.GetMonthly | ✅ | — |
 
-> **Защищённые маршруты** требуют заголовок `Authorization: Bearer <access_token>`, который валидируется через Auth Service.  
-> **`/refresh` и `/logout`** принимают `refresh_token` в теле запроса (не требуют access-токен, потому что access мог истечь).  
+> **Защищённые маршруты** требуют заголовок `Authorization: Bearer <access_token>`, который валидируется через Auth Service.
+>
+> **`/refresh` и `/logout`** читают `refresh_token` из cookie. Все три маршрута сессии требуют [заголовок CSRF](#http-контракт-сессии).
+>
 > **`GET /users/me`** параллельно запрашивает профиль в Profiles и балл за тренировки в Workouts. При успешном ответе Workouts возвращаются `workout_score` и `workout_score_available: true`, в том числе при нулевом балле. При ошибке Workouts Gateway возвращает профиль с HTTP 200, `workout_score: 0` и `workout_score_available: false`. При серверной ошибке Profiles запрос возвращает HTTP 503.
 >
 > `user_id` берётся из JWT и передаётся через gRPC metadata (`x-user-id`). В маршрутах `PATCH` и `DELETE /workouts/{workoutId}/exercises/{exerciseId}` параметр `exerciseId` — ID записи упражнения внутри тренировки. При добавлении упражнения `exercise_id` в теле запроса — ID упражнения из каталога.
 
-**Пример `/refresh`:**
+#### HTTP-контракт сессии
 
-```bash
-curl -X POST http://localhost:8081/refresh \
-  -H "Content-Type: application/json" \
-  -d '{"refresh_token": "<refresh_token>"}'
-```
+| Маршрут | Запрос | Успешный ответ |
+|---|---|---|
+| `POST /login` | `email` и `password` в JSON | `200`, `access_token` и `token_type` в JSON, `Set-Cookie` с refresh-токеном |
+| `POST /refresh` | Refresh cookie, пустое тело | `200`, новый `access_token` и `token_type` в JSON, `Set-Cookie` с новым refresh-токеном |
+| `POST /logout` | Refresh cookie, пустое тело | `200`, `{"status":"logged out"}` и удаление cookie через `Set-Cookie` |
+| `GET /account/me` | `Authorization: Bearer <access_token>` | `200`, имя текущего аккаунта в JSON, например `{"full_name":"Мария Иванова"}` |
 
-**Пример `/logout`:**
+**Несовместимое изменение.** URL сохранены. После деплоя клиенты должны сохранять refresh-токен из `Set-Cookie` и передавать его только в cookie `refresh_token`. Контракт gRPC Auth сохраняет пару токенов.
 
-```bash
-curl -X POST http://localhost:8081/logout \
-  -H "Content-Type: application/json" \
-  -d '{"refresh_token": "<refresh_token>"}'
-```
+Gateway устанавливает `HttpOnly`, `SameSite=Lax` и `Path=/`. На сервере также устанавливается `Secure`. Атрибут `HttpOnly` закрывает доступ из JavaScript. Для защищённых запросов клиент использует access-токен из JSON.
+
+Все три POST-запроса требуют `X-CSRF-Protection: 1`. Если присутствует `Origin`, Gateway сверяет его с `GATEWAY_AUTH_TRUSTED_ORIGINS` и возвращает `403` при несовпадении. Отсутствующий или неверный служебный заголовок также даёт `403`. `curl`, Postman и smoke-тест отправляют служебный заголовок и могут работать без `Origin`.
+
+Фронтенд вызывает `GET /api/account/me` после входа и восстановления сессии, чтобы показать имя и инициал в боковой панели. Gateway определяет пользователя по access-токену и получает имя из Auth. При отсутствующем или недействительном токене маршрут возвращает `401`.
 
 ### Refresh tokens flow
 
 Auth Service выдаёт **пару токенов** при логине:
 
 - **Access token** (JWT, TTL 15 минут) — используется для защищённых запросов.
-- **Refresh token** (случайная строка, TTL 30 дней) — хранится в Redis, используется только для обновления пары.
+- **Refresh token** (случайная строка, TTL по умолчанию 30 дней) — хранится в Redis и используется для обновления и завершения сессии.
 
 #### Зачем два токена
 
@@ -1413,18 +1432,18 @@ Auth Service выдаёт **пару токенов** при логине:
 
 Каждый раз, когда клиент вызывает `/refresh`, происходит **rotation**:
 
-1. Клиент отправляет старый `refresh_token`.
+1. Клиент отправляет старый `refresh_token` в cookie.
 2. Auth проверяет, что токен есть в Redis.
 3. **Старый refresh удаляется** из Redis.
 4. Генерируется **новая пара**: новый access + новый refresh.
-5. Новый refresh сохраняется в Redis с TTL 30 дней.
-6. Клиент получает новую пару.
+5. Новый refresh сохраняется в Redis с TTL из `REFRESH_TOKEN_TTL`.
+6. Gateway возвращает access-токен в JSON и заменяет refresh cookie.
 
-Если кто-то попробует использовать **старый** refresh повторно (например, злоумышленник, который украл его ранее) — Auth вернёт `401`, потому что токена уже нет в Redis.
+Если клиент повторно отправит старый refresh-токен, Gateway вернёт `401`, потому что токена уже нет в Redis. Пустая или отсутствующая cookie также даёт `401`.
 
 #### Logout
 
-`/logout` удаляет refresh-токен из Redis. Access-токен **не отзывается** — он сам истечёт через 15 минут. Это компромисс: мы не храним blacklist для access-токенов (это дорого), а полагаемся на короткий TTL.
+`/logout` отзывает refresh-токен в Auth и удаляет cookie через `Set-Cookie` с `Max-Age=0`. Уже выданный access-токен действует до истечения своего TTL, по умолчанию до 15 минут.
 
 #### Когда что использовать
 
@@ -1576,6 +1595,7 @@ Gateway применяет middleware `RequireRole("admin")` на админск
 # 1. Логин — получаем access-токен с role=user
 curl -X POST http://localhost:8081/login \
   -H "Content-Type: application/json" \
+  -H "X-CSRF-Protection: 1" \
   -d '{"email":"user@example.com","password":"password123"}'
 
 # 2. Пробуем создать упражнение (admin-only)
@@ -1592,6 +1612,7 @@ curl -X POST http://localhost:8081/exercises \
 # 4. Перелогиниваемся — получаем новый токен с role=admin
 curl -X POST http://localhost:8081/login \
   -H "Content-Type: application/json" \
+  -H "X-CSRF-Protection: 1" \
   -d '{"email":"user@example.com","password":"password123"}'
 
 # 5. Повторяем запрос
@@ -1815,7 +1836,7 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
    - `docker compose up -d --no-build --no-deps <changed_services>` — пересоздание только изменённых сервисов.
    - Если менялась инфра (`infra/**`) — `docker compose up -d --no-build --force-recreate <infra_services>` для инфраструктурных контейнеров. Затем workflow ждёт готовности Prometheus, вызывает reload и проверяет появление семи целей приложений.
    - Проверка запущенных сервисов, включая Workouts и Leaderboard. Если контейнер отсутствует или остановлен, workflow выполняет миграцию для сервиса с БД, скачивает образ и запускает сервис.
-5. Запускается `smoke-test` — три проверки против прода.
+5. Запускается `smoke-test`. Он проверяет `/health`, `/ready` и ответ `401` от `POST /login` с неверными учётными данными и заголовком `X-CSRF-Protection: 1`.
 6. Запускается `notify` — уведомление в Telegram (успех / провал / «нечего деплоить»).
 
 Используется **Docker layer caching** (`type=gha`) — повторные сборки быстрее в 2-3 раза. Подробнее — [ADR-012](docs/adr/012-ci-cd-optimization.md) и [ADR-021](docs/adr/021-independent-deployment.md).
@@ -2320,7 +2341,7 @@ task test-cover
 
 ### Postman-коллекции
 
-Postman-тесты разбиты по сервисам — каждая коллекция самодостаточна при условии, что `Setup` прогнан раньше. Переменные между коллекциями передаются через **environment** (`pm.environment.get` / `pm.environment.set`), поэтому нужен один активный environment.
+Postman-тесты разбиты по сервисам. `Setup` регистрирует пользователя и сохраняет данные для следующих коллекций. Переменные передаются через один активный **environment** (`pm.environment.get` / `pm.environment.set`). Коллекция Rate Limit может запускаться отдельно.
 
 **Файлы** (`api/postman/`):
 
@@ -2328,8 +2349,8 @@ Postman-тесты разбиты по сервисам — каждая кол�
 |---|---|---|
 | `env.example.json` | Шаблон environment: `base_url=http://localhost:8081` (Docker), токены, id. При первом запуске `run.sh` копирует его в `env.json`. | — (используется через `env.json`) |
 | `run.sh` | Скрипт для автоматического прогона всех коллекций по порядку через Newman (`npx newman`). | — |
-| `setup_collection.json` | Регистрация юзера, логин юзера, логин админа. Пишет `accessToken`, `refreshToken`, `adminToken`, `userId` в environment. | 1 |
-| `auth_collection.json` | Refresh с rotation, logout, негативные сценарии. | 2 |
+| `setup_collection.json` | Регистрация юзера, логин юзера, логин админа. Пишет `accessToken`, `adminToken`, `userId` в environment. | 1 |
+| `auth_collection.json` | Вход, ротация refresh cookie, имя текущего аккаунта, выход и негативные сценарии. | 2 |
 | `profiles_collection.json` | `/users/me`: lazy-create, patch, null-сброс, delete. | 3 |
 | `exercises_collection.json` | Exercises: CRUD + RBAC. | 4 |
 | `habits_collection.json` | Habits: CRUD + отметки + стрики. | 5 |
@@ -2350,6 +2371,7 @@ task postman -- setup habits
 task postman -- setup workouts
 task postman -- setup leaderboard
 task postman -- setup auth profiles
+task postman -- setup auth rate_limit
 ```
 
 Перед коллекцией Leaderboard скрипт проверяет `/ready` внутри контейнера, чтобы дождаться готовых топов.
@@ -2359,12 +2381,14 @@ task postman -- setup auth profiles
 ./api/postman/run.sh
 ```
 
-При первом запуске скрипт создаёт `env.json` из `env.example.json`. Переменные (токены, id) сохраняются между коллекциями автоматически (`--export-environment`). Файл `env.json` добавлен в `.gitignore`, так как содержит реальные токены.
+При первом запуске скрипт создаёт `env.json` из `env.example.json`. Переменные (access-токены, id) сохраняются между коллекциями через `--export-environment`. Файл `env.json` добавлен в `.gitignore`, так как содержит реальные токены.
+
+`Auth` входит заново и выполняет обновление и выход в одном прогоне. Cookie jar принимает `Set-Cookie` и передаёт refresh cookie между запросами. Для HTTP-прогона установите `GATEWAY_AUTH_COOKIE_SECURE=false` в локальном `services/gateway/.env`.
 
 **Что покрыто:**
 
-- **Setup** — регистрация (успех), логин юзера (успех), логин админа (успех).
-- **Auth** — refresh с rotation (старый refresh становится невалидным), refresh с невалидным токеном → 401, защищённые эндпоинты без токена / с невалидным токеном → 401, logout → refresh после logout не работает.
+- **Setup** — регистрация, вход юзера и админа, проверка выдачи refresh cookie при входе юзера.
+- **Auth** — вход, ротация refresh cookie и её удаление при выходе. С access-токеном из `/refresh` маршрут `GET /account/me` возвращает имя, указанное при регистрации. Коллекция проверяет ответы `401` при обновлении после выхода или с недействительным refresh-токеном, запросе к `/account/me` без токена и запросе к `/users/me` без токена или с недействительным access-токеном.
 - **Profiles** — GET (lazy-create, `profile_completed=false`), PATCH (все 4 поля, частичный патч, null-сброс, невалидный weight → 400), DELETE → 204, повторный GET после DELETE (снова пустой).
 - **Exercises** — RBAC (`POST` от user → 403), POST (admin, success + duplicate → 409 + validation → 400), GET (список, по id, not found → 404), PATCH (admin: difficulty, name), DELETE (admin: 204, повторный → 204, soft delete через `is_deleted=true`).
 - **Habits** — GET (пустой список), POST (success + validation → 400 + duplicate → 409), GET (список, по id, not found → 404), PATCH (name), POST `/complete` (сегодня → 204, повторно → идемпотентно, будущее → 400), GET `/completions` (история + invalid period → 400), DELETE `/complete` → `completed_today=false`, DELETE (204 + идемпотентный повтор + deleted not in list).
@@ -2386,7 +2410,7 @@ task postman -- setup auth profiles
 
 > 💡 `base_url` в `env.example.json` — `http://localhost:8081` (Docker, `task docker-up`). Для локального запуска Gateway (`task gateway:run`) поменяй на `http://localhost:8091` в `env.json` перед прогоном.
 
-> 💡 Без прогона Setup остальные коллекции упадут — в environment не будет `accessToken` / `adminToken` / `userId`. При повторном прогоне сбрось `email` в environment, чтобы получить нового юзера (иначе Register упадёт с 409).
+> Прогоняй Setup перед Auth и коллекциями защищённых маршрутов. При каждом прогоне Setup сам генерирует новый `email`.
 
 **Переменные environment:**
 
@@ -2397,8 +2421,7 @@ task postman -- setup auth profiles
 | `password` | — | Пароль юзера по умолчанию |
 | `fullName` | — | Полное имя юзера |
 | `adminEmail` / `adminPassword` | — | Учётка админа (должна быть в БД) |
-| `accessToken` | Setup, Auth (refresh) | JWT access-токен |
-| `refreshToken` | Setup, Auth (refresh) | Refresh-токен (rotation) |
+| `accessToken` | Setup, Auth (вход и обновление) | JWT access-токен |
 | `adminToken` | Setup | JWT admin-токен (для RBAC-мутаций) |
 | `userId` | Setup | ID юзера (после register) |
 | `exerciseId` | Exercises (POST) | ID созданного упражнения |
@@ -2433,6 +2456,22 @@ task postman -- setup auth profiles
 4. Должно быть `totalPass: 9`, `totalFail: 0`.
 
 > ⚠️ Коллекция рассчитана на пустое ведро. Если запустить её дважды подряд — второй раз начнётся с уже исчерпанного ведра. Pre-request генерирует уникальный email, поэтому повторный запуск сработает корректно.
+
+### Браузерные тесты фронтенда
+
+Playwright запускает Vite и подменяет ответы Gateway. Тесты проверяют вход с возвратом на запрошенную страницу, восстановление сессии и имени после перезагрузки, истечение сессии, повтор после сетевого сбоя и выход. Для запуска из корня проекта установите зависимости и Chromium:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:browser
+```
+
+Если Google Chrome уже установлен, после `npm --prefix frontend ci` можно запустить тесты в нём:
+
+```bash
+PLAYWRIGHT_CHANNEL=chrome npm --prefix frontend run test:browser
+```
 
 ## Управление миграциями
 
@@ -2549,6 +2588,9 @@ task <service-name>:migrate-create -- create_users_table
 | `WORKOUTS_GRPC_ADDR` | `workouts-service:50055` | Адрес Workouts Service для gRPC-вызовов |
 | `LEADERBOARD_GRPC_ADDR` | `leaderboard-service:50056` | Адрес Leaderboard Service для gRPC-вызовов |
 | `GATEWAY_TIMEOUT` | `10s` | Таймаут исходящих gRPC-запросов Gateway |
+| `REFRESH_TOKEN_TTL` | `720h` | Срок жизни refresh cookie, не менее секунды. Используйте тот же срок, что в `services/auth/.env` |
+| `GATEWAY_AUTH_COOKIE_SECURE` | `true` | Атрибут `Secure` для refresh cookie. `false` используется для локального HTTP |
+| `GATEWAY_AUTH_TRUSTED_ORIGINS` | Пустой список | Доверенные origin через запятую, со схемой и портом при необходимости, без пути и завершающего слеша |
 | `TRUSTED_PROXIES` | — | CIDR-список доверенных прокси через запятую. Пусто — X-Forwarded-For игнорируется |
 | `REDIS_ADDR` | `redis-gateway:6379` | Адрес Redis (свой инстанс) внутри Docker-сети |
 | `REDIS_PASSWORD` | — | Пароль Redis (для локали можно простой, для прода — `openssl rand -hex 32`) |

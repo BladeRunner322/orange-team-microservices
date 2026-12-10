@@ -13,12 +13,8 @@ type LoginRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
-// RefreshRequest — тело запроса POST /refresh.
-type RefreshRequest struct {
-	RefreshToken string `json:"refresh_token" validate:"required"`
-}
-
-// LogoutRequest — тело запроса POST /logout.
-type LogoutRequest struct {
-	RefreshToken string `json:"refresh_token" validate:"required"`
+// AccessTokenResponse — HTTP-ответ с токеном доступа.
+type AccessTokenResponse struct {
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
 }

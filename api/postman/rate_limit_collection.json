@@ -27,7 +27,10 @@
       "name": "1. Login attempt (should be 401)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -55,7 +58,10 @@
       "name": "2. Login attempt (should be 401)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -83,7 +89,10 @@
       "name": "3. Login attempt (should be 401)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -111,7 +120,10 @@
       "name": "4. Login attempt (should be 401)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -139,7 +151,10 @@
       "name": "5. Login attempt (should be 401)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -167,7 +182,10 @@
       "name": "6. Login attempt (should be 429 — rate limited)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"
@@ -205,7 +223,10 @@
       "name": "7. Login attempt immediately after (should be 429)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{rateLimitEmail}}\",\n  \"password\": \"{{rateLimitPassword}}\"\n}"

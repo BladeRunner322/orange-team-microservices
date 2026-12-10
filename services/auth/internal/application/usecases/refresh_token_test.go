@@ -72,6 +72,31 @@ func TestRefreshToken_Execute(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrInvalidRefreshToken)
 	})
 
+	t.Run("сбой чтения Redis позволяет повторить обновление", func(t *testing.T) {
+		ctx := context.Background()
+		userRepo := newMockRepository()
+		user := setupUser(userRepo)
+		refreshRepo := newMockRefreshTokenRepository()
+
+		token, err := domain.GenerateRefreshToken()
+		require.NoError(t, err)
+		require.NoError(t, refreshRepo.Save(ctx, token, user.ID().String(), time.Hour))
+
+		redisErr := errors.New("redis unavailable")
+		refreshRepo.getErr = redisErr
+		uc := NewRefreshToken(refreshRepo, userRepo, tokenManager, time.Hour, log)
+
+		_, err = uc.Execute(ctx, token.String())
+		require.ErrorIs(t, err, redisErr)
+		assert.NotErrorIs(t, err, domain.ErrInvalidRefreshToken)
+
+		refreshRepo.getErr = nil
+		result, err := uc.Execute(ctx, token.String())
+		require.NoError(t, err)
+		assert.NotEmpty(t, result.AccessToken)
+		assert.NotEqual(t, token.String(), result.RefreshToken)
+	})
+
 	t.Run("пользователь не найден в БД", func(t *testing.T) {
 		userRepo := newMockRepository() // пустой — юзера нет
 		refreshRepo := newMockRefreshTokenRepository()

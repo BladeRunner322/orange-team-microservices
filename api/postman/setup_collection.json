@@ -45,7 +45,10 @@
       "name": "2. Login user",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
@@ -59,12 +62,14 @@
             "exec": [
               "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
               "const jsonData = pm.response.json();",
-              "pm.test('Tokens present', function () {",
+              "pm.test('Access token in JSON and refresh token in HttpOnly cookie', function () {",
               "    pm.expect(jsonData).to.have.property('access_token');",
-              "    pm.expect(jsonData).to.have.property('refresh_token');",
+              "    pm.expect(jsonData).not.to.have.property('refresh_token');",
+              "    const cookie = pm.response.headers.get('Set-Cookie');",
+              "    pm.expect(cookie).to.include('refresh_token=');",
+              "    pm.expect(cookie).to.include('HttpOnly');",
               "});",
-              "pm.environment.set('accessToken', jsonData.access_token);",
-              "pm.environment.set('refreshToken', jsonData.refresh_token);"
+              "pm.environment.set('accessToken', jsonData.access_token);"
             ]
           }
         }
@@ -74,7 +79,10 @@
       "name": "3. Login admin",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Protection", "value": "1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
