@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
-import { requestJSON } from './api'
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
+import { refreshAccessToken } from './session'
 import './app.css'
 
 const sections = [
@@ -18,8 +19,12 @@ type Account = {
   fullName: string | null
 }
 
-function AppLayout({ account }: { account: Account | null }) {
-  const accountName = account?.fullName ?? 'Аккаунт'
+type Session =
+  | { status: 'restoring' | 'anonymous' | 'unavailable' }
+  | { status: 'authenticated'; account: Account }
+
+function AppLayout({ account }: { account: Account }) {
+  const accountName = account.fullName ?? 'Аккаунт'
 
   return (
     <div className="app-shell">
@@ -35,16 +40,12 @@ function AppLayout({ account }: { account: Account | null }) {
             ))}
           </ul>
         </nav>
-        {account ? (
-          <div className="app-account">
-            <span className="app-account-avatar" aria-hidden="true">
-              {Array.from(accountName)[0]?.toLocaleUpperCase()}
-            </span>
-            <span className="app-account-name" title={accountName}>{accountName}</span>
-          </div>
-        ) : (
-          <Link className="app-login-link" to="/login">Вход <span aria-hidden="true">↗</span></Link>
-        )}
+        <div className="app-account">
+          <span className="app-account-avatar" aria-hidden="true">
+            {Array.from(accountName)[0]?.toLocaleUpperCase()}
+          </span>
+          <span className="app-account-name" title={accountName}>{accountName}</span>
+        </div>
       </header>
 
       <main className="app-main">
@@ -55,8 +56,36 @@ function AppLayout({ account }: { account: Account | null }) {
 }
 
 export function App() {
-  const [account, setAccount] = useState<Account | null>(null)
+  const [session, setSession] = useState<Session>({ status: 'restoring' })
+  const location = useLocation()
+  const restoring = session.status === 'restoring'
+  const account = session.status === 'authenticated' ? session.account : null
   const accessToken = account?.accessToken
+  const returnTo = location.state?.returnTo
+  const afterLogin = typeof returnTo === 'string' && /^\/(?![/\\])/.test(returnTo)
+    ? returnTo
+    : '/leaderboard'
+
+  useEffect(() => {
+    if (!restoring) {
+      return
+    }
+
+    let active = true
+    refreshAccessToken().then((restoredToken) => {
+      if (active) {
+        setSession(restoredToken
+          ? { status: 'authenticated', account: { accessToken: restoredToken, fullName: null } }
+          : { status: 'anonymous' })
+      }
+    }).catch(() => {
+      if (active) {
+        setSession({ status: 'unavailable' })
+      }
+    })
+
+    return () => { active = false }
+  }, [restoring])
 
   useEffect(() => {
     if (!accessToken) {
@@ -65,7 +94,7 @@ export function App() {
 
     const controller = new AbortController()
     requestJSON('/account/me', {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      accessToken,
       signal: controller.signal,
     }).then((response) => {
       if (
@@ -77,9 +106,20 @@ export function App() {
 
       const fullName = response.full_name.trim()
       if (fullName) {
-        setAccount((current) => current?.accessToken === accessToken ? { ...current, fullName } : current)
+        setSession((current) => (
+          current.status === 'authenticated' && current.account.accessToken === accessToken
+            ? { status: 'authenticated', account: { accessToken, fullName } }
+            : current
+        ))
       }
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted && error instanceof ApiError && error.status === 401) {
+        setSession((current) => (
+          current.status === 'authenticated' && current.account.accessToken === accessToken
+            ? { status: 'anonymous' }
+            : current
+        ))
+      }
       // При недоступности имени в панели остаётся подпись «Аккаунт».
     })
 
@@ -87,15 +127,37 @@ export function App() {
   }, [accessToken])
 
   function signIn(accessToken: string) {
-    setAccount((current) => current?.accessToken === accessToken ? current : { accessToken, fullName: null })
+    setSession({ status: 'authenticated', account: { accessToken, fullName: null } })
+  }
+
+  if (restoring) {
+    return <main className="app-main"><p role="status">Восстанавливаем сессию…</p></main>
+  }
+
+  if (session.status === 'unavailable') {
+    return (
+      <main className="app-main">
+        <h1>Не удалось восстановить сессию</h1>
+        <p role="alert">Проверьте соединение и попробуйте ещё раз.</p>
+        <button className="login-submit" type="button" onClick={() => setSession({ status: 'restoring' })}>
+          Повторить
+        </button>
+      </main>
+    )
   }
 
   return (
     <Routes>
       <Route index element={<Navigate to={account ? '/leaderboard' : '/login'} replace />} />
-      <Route path="/login" element={<AuthPage key="login" mode="login" onLogin={signIn} />} />
-      <Route path="/register" element={<AuthPage key="register" mode="register" />} />
-      <Route element={<AppLayout account={account} />}>
+      <Route path="/login" element={account
+        ? <Navigate to={afterLogin} replace />
+        : <AuthPage key="login" mode="login" onLogin={signIn} />} />
+      <Route path="/register" element={account
+        ? <Navigate to="/leaderboard" replace />
+        : <AuthPage key="register" mode="register" />} />
+      <Route element={account
+        ? <AppLayout account={account} />
+        : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<h1>{title}</h1>} />

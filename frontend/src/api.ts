@@ -12,17 +12,20 @@ export class ApiError extends Error {
   }
 }
 
-type ApiRequestOptions = Omit<RequestInit, 'body'> & { json?: unknown }
+type ApiRequestOptions = Omit<RequestInit, 'body'> & { json?: unknown; accessToken?: string }
 
 // Отправляет запрос к Gateway. Формат ответа проверяет вызывающий код.
 export async function requestJSON(path: `/${string}`, options: ApiRequestOptions = {}): Promise<unknown> {
-  const { json, ...init } = options
+  const { json, accessToken, ...init } = options
   const headers = new Headers(init.headers)
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json')
   }
   if (json !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
+  }
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`)
   }
   const body = JSON.stringify(json)
 

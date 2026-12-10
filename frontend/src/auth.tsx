@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { Brand } from './brand'
+import { csrfHeaders, readAccessToken } from './session'
 import './login.css'
 
 type AuthPageProps =
@@ -52,18 +53,20 @@ export function AuthPage(props: AuthPageProps) {
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
-          navigate('/login', { replace: true, state: { registered: true } })
+          navigate('/login', {
+            replace: true,
+            state: { registered: true, returnTo: location.state?.returnTo },
+          })
         }
       } else {
         const response = await requestJSON('/login', {
           method: 'POST',
-          headers: { 'X-CSRF-Protection': '1' },
+          headers: csrfHeaders,
           json: { email, password },
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
           props.onLogin(readAccessToken(response))
-          navigate('/leaderboard', { replace: true })
         }
       }
     } catch (error) {
@@ -132,12 +135,9 @@ export function AuthPage(props: AuthPageProps) {
 
           <div className="login-links">
             {isRegister ? (
-              <Link to="/login">Ко входу</Link>
+              <Link to="/login" state={{ returnTo: location.state?.returnTo }}>Ко входу</Link>
             ) : (
-              <>
-                <Link to="/leaderboard">Посмотреть рейтинг <span aria-hidden="true">→</span></Link>
-                <Link to="/register">Регистрация</Link>
-              </>
+              <Link to="/register" state={{ returnTo: location.state?.returnTo }}>Регистрация</Link>
             )}
           </div>
         </div>
@@ -172,17 +172,6 @@ function localizeValidation({ target }: FormEvent<HTMLFormElement>) {
   } else if (target.validity.tooShort && target.name === 'password') {
     target.setCustomValidity('Введите пароль длиной от 8 символов.')
   }
-}
-
-function readAccessToken(response: unknown): string {
-  if (
-    response && typeof response === 'object' &&
-    'access_token' in response && typeof response.access_token === 'string' &&
-    response.access_token.trim() !== ''
-  ) {
-    return response.access_token
-  }
-  throw new ApiError('response', 'Missing access token in login response')
 }
 
 function authErrorMessage(error: unknown): string {
