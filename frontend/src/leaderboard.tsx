@@ -32,7 +32,9 @@ type LeaderboardResponse = {
   entries: LeaderboardEntry[]
 }
 
-type LeaderboardResult = { period: Period; ranking: LeaderboardResponse | null }
+type LeaderboardResult =
+  | { period: Period; status: 'ready'; ranking: LeaderboardResponse }
+  | { period: Period; status: 'unavailable' | 'error' }
 
 function isTimestamp(value: unknown): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value))
@@ -67,9 +69,10 @@ function readLeaderboard(response: unknown): LeaderboardResponse {
 
 export function LeaderboardPage({ accessToken }: { accessToken: string }) {
   const [period, setPeriod] = useState<Period>('daily')
+  const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<LeaderboardResult | null>(null)
   const current = result?.period === period ? result : null
-  const ranking = current?.ranking
+  const ranking = current?.status === 'ready' ? current.ranking : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,23 +81,29 @@ export function LeaderboardPage({ accessToken }: { accessToken: string }) {
       .then(readLeaderboard)
       .then((ranking) => {
         if (!controller.signal.aborted) {
-          setResult({ period, ranking })
+          setResult({ period, status: 'ready', ranking })
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setResult({ period, ranking: null })
+          const status = error instanceof ApiError && error.status === 503 ? 'unavailable' : 'error'
+          setResult({ period, status })
         }
       })
 
     return () => controller.abort()
-  }, [accessToken, period])
+  }, [accessToken, period, attempt])
 
   function selectPeriod(nextPeriod: Period) {
     if (nextPeriod !== period) {
       setResult(null)
       setPeriod(nextPeriod)
     }
+  }
+
+  function retry() {
+    setResult(null)
+    setAttempt((previous) => previous + 1)
   }
 
   return (
@@ -127,36 +136,46 @@ export function LeaderboardPage({ accessToken }: { accessToken: string }) {
         </div>
 
         {!current && <p className="ranking-note" role="status">Загружаем рейтинг…</p>}
-        {current && !ranking && <p className="ranking-note" role="alert">Не удалось загрузить рейтинг.</p>}
+        {current?.status === 'error' && <p className="ranking-note" role="alert">Не удалось загрузить рейтинг.</p>}
+        {current?.status === 'unavailable' && (
+          <div className="ranking-note ranking-unavailable">
+            <p role="alert">Рейтинг временно недоступен.</p>
+            <button className="ranking-retry" type="button" onClick={retry}>Повторить</button>
+          </div>
+        )}
         {ranking && (
           <>
-            <table className="ranking-table" aria-labelledby="ranking-title">
-              <thead>
-                <tr>
-                  <th scope="col">Место</th>
-                  <th scope="col">Участник</th>
-                  <th scope="col">Очки</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ranking.entries.map(({ rank, user_id, full_name, score }) => {
-                  const participantName = full_name?.trim() || 'Участник'
+            {ranking.entries.length === 0 ? (
+              <p className="ranking-note" role="status">За этот период пока нет участников.</p>
+            ) : (
+              <table className="ranking-table" aria-labelledby="ranking-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Место</th>
+                    <th scope="col">Участник</th>
+                    <th scope="col">Очки</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranking.entries.map(({ rank, user_id, full_name, score }) => {
+                    const participantName = full_name?.trim() || 'Участник'
 
-                  return (
-                    <tr key={user_id}>
-                      <td><span className="ranking-place">{rank}</span></td>
-                      <th scope="row">
-                        <span className="ranking-participant">
-                          <span className="ranking-avatar" aria-hidden="true">{Array.from(participantName)[0]}</span>
-                          <span>{participantName}</span>
-                        </span>
-                      </th>
-                      <td>{formatScore.format(score)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                    return (
+                      <tr key={user_id}>
+                        <td><span className="ranking-place">{rank}</span></td>
+                        <th scope="row">
+                          <span className="ranking-participant">
+                            <span className="ranking-avatar" aria-hidden="true">{Array.from(participantName)[0]}</span>
+                            <span>{participantName}</span>
+                          </span>
+                        </th>
+                        <td>{formatScore.format(score)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
             <p className="ranking-note">
               Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
               {' UTC'}

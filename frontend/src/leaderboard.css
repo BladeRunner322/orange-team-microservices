@@ -177,6 +177,33 @@
   padding: 0.75rem clamp(1rem, 3vw, 1.85rem);
 }
 
+.ranking-unavailable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ranking-unavailable p {
+  margin: 0;
+}
+
+.ranking-retry {
+  min-height: 2.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  color: #24231f;
+  background: #f8f6f0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ranking-retry:hover {
+  background: #f0ede6;
+}
+
 @media (max-width: 480px) {
   .ranking {
     gap: 1rem;
