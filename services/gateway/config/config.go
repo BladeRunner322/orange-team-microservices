@@ -33,6 +33,15 @@ type Config struct {
 	LeaderboardGRPCAddr string        `envconfig:"LEADERBOARD_GRPC_ADDR" required:"true"`
 	Timeout             time.Duration `envconfig:"GATEWAY_TIMEOUT" default:"10s"`
 
+	// RefreshTokenTTL задаёт срок cookie. Значение должно совпадать с TTL в Auth.
+	RefreshTokenTTL time.Duration `envconfig:"REFRESH_TOKEN_TTL" default:"720h"`
+
+	// AuthCookieSecure отключается только при локальном запуске по HTTP.
+	AuthCookieSecure bool `envconfig:"GATEWAY_AUTH_COOKIE_SECURE" default:"true"`
+
+	// AuthTrustedOrigins — доверенные origin со схемой и портом, если он указан.
+	AuthTrustedOrigins []string `envconfig:"GATEWAY_AUTH_TRUSTED_ORIGINS"`
+
 	// GRPCClientTLSMode — режим TLS для исходящих gRPC-соединений
 	// к Auth, Profiles, Exercises, Habits и Workouts.
 	// Значения: "disabled" | "insecure" | "verify".
@@ -121,6 +130,9 @@ func Load() (Config, error) {
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
 		return Config{}, fmt.Errorf("process gateway config: %w", err)
+	}
+	if cfg.RefreshTokenTTL < time.Second {
+		return Config{}, fmt.Errorf("REFRESH_TOKEN_TTL must be at least one second")
 	}
 
 	// Собираем RateLimitConfig из плоских полей.

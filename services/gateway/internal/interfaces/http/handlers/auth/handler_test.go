@@ -91,10 +91,14 @@ func TestLoginHandler(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		mock := &mockAuthClient{
 			loginFunc: func(ctx context.Context, email, password string) (*authpb.LoginResponse, error) {
-				return &authpb.LoginResponse{AccessToken: "token", TokenType: "Bearer"}, nil
+				return &authpb.LoginResponse{
+					AccessToken:  "token",
+					TokenType:    "Bearer",
+					RefreshToken: "refresh-token",
+				}, nil
 			},
 		}
-		handler := LoginHandler(mock)
+		handler := LoginHandler(mock, 3600, true)
 		reqBody := LoginRequest{Email: "test@example.com", Password: "pass"}
 		jsonBody, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(jsonBody))
@@ -103,15 +107,23 @@ func TestLoginHandler(t *testing.T) {
 		handler.ServeHTTP(rr, req)
 
 		assert.Equal(t, http.StatusOK, rr.Code)
-		var resp authpb.LoginResponse
-		err := json.Unmarshal(rr.Body.Bytes(), &resp)
-		require.NoError(t, err)
-		assert.Equal(t, "token", resp.AccessToken)
+		assert.JSONEq(t, `{"access_token":"token","token_type":"Bearer"}`, rr.Body.String())
+
+		cookies := rr.Result().Cookies()
+		require.Len(t, cookies, 1)
+		cookie := cookies[0]
+		assert.Equal(t, "refresh_token", cookie.Name)
+		assert.Equal(t, "refresh-token", cookie.Value)
+		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, 3600, cookie.MaxAge)
+		assert.True(t, cookie.HttpOnly)
+		assert.True(t, cookie.Secure)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 	})
 
 	t.Run("invalid email", func(t *testing.T) {
 		mock := &mockAuthClient{}
-		handler := LoginHandler(mock)
+		handler := LoginHandler(mock, 3600, true)
 		reqBody := LoginRequest{Email: "invalid", Password: "pass"}
 		jsonBody, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(jsonBody))
@@ -129,7 +141,7 @@ func TestLoginHandler(t *testing.T) {
 				return nil, status.Error(codes.Unauthenticated, "invalid credentials")
 			},
 		}
-		handler := LoginHandler(mock)
+		handler := LoginHandler(mock, 3600, true)
 		reqBody := LoginRequest{Email: "test@example.com", Password: "wrong"}
 		jsonBody, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(jsonBody))
@@ -145,7 +157,8 @@ func TestLoginHandler(t *testing.T) {
 func TestRefreshHandler(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		mock := &mockAuthClient{
-			refreshTokenFunc: func(ctx context.Context, refreshToken string) (*authpb.RefreshTokenResponse, error) {
+			refreshTokenFunc: func(_ context.Context, refreshToken string) (*authpb.RefreshTokenResponse, error) {
+				assert.Equal(t, "old-refresh", refreshToken)
 				return &authpb.RefreshTokenResponse{
 					AccessToken:  "new-access",
 					RefreshToken: "new-refresh",
@@ -153,146 +166,150 @@ func TestRefreshHandler(t *testing.T) {
 				}, nil
 			},
 		}
-		handler := RefreshHandler(mock)
-
-		reqBody := RefreshRequest{RefreshToken: "old-refresh-token-string-that-is-long-enough"}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/refresh", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
+		handler := RefreshHandler(mock, 3600, true)
+		req := httptest.NewRequest(http.MethodPost, "/refresh", nil)
+		req.AddCookie(&http.Cookie{Name: "refresh_token", Value: "old-refresh"})
 		rr := httptest.NewRecorder()
 
 		handler.ServeHTTP(rr, req)
 
-		assert.Equal(t, http.StatusOK, rr.Code)
+		require.Equal(t, http.StatusOK, rr.Code)
+		assert.JSONEq(t, `{"access_token":"new-access","token_type":"Bearer"}`, rr.Body.String())
 
-		var resp authpb.RefreshTokenResponse
-		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
-		assert.Equal(t, "new-access", resp.AccessToken)
-		assert.Equal(t, "new-refresh", resp.RefreshToken)
+		cookies := rr.Result().Cookies()
+		require.Len(t, cookies, 1)
+		cookie := cookies[0]
+		assert.Equal(t, "refresh_token", cookie.Name)
+		assert.Equal(t, "new-refresh", cookie.Value)
+		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, 3600, cookie.MaxAge)
+		assert.True(t, cookie.HttpOnly)
+		assert.True(t, cookie.Secure)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 	})
 
-	t.Run("invalid body", func(t *testing.T) {
-		mock := &mockAuthClient{}
-		handler := RefreshHandler(mock)
+	for _, tt := range []struct {
+		name   string
+		cookie *http.Cookie
+	}{
+		{name: "missing cookie"},
+		{name: "empty cookie", cookie: &http.Cookie{Name: "refresh_token"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &mockAuthClient{
+				refreshTokenFunc: func(_ context.Context, _ string) (*authpb.RefreshTokenResponse, error) {
+					t.Fatal("Auth called without a refresh token")
+					return nil, nil
+				},
+			}
+			handler := RefreshHandler(mock, 3600, true)
+			req := httptest.NewRequest(http.MethodPost, "/refresh", nil)
+			if tt.cookie != nil {
+				req.AddCookie(tt.cookie)
+			}
+			rr := httptest.NewRecorder()
 
-		req := httptest.NewRequest(http.MethodPost, "/refresh", bytes.NewReader([]byte("not json")))
-		req.Header.Set("Content-Type", "application/json")
-		rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
 
-		handler.ServeHTTP(rr, req)
+			assert.Equal(t, http.StatusUnauthorized, rr.Code)
+			assert.Contains(t, rr.Body.String(), "missing refresh token")
+			assert.Empty(t, rr.Header().Values("Set-Cookie"))
+		})
+	}
 
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		assert.Contains(t, rr.Body.String(), "invalid request body")
-	})
-
-	t.Run("empty refresh_token — validation error", func(t *testing.T) {
-		mock := &mockAuthClient{}
-		handler := RefreshHandler(mock)
-
-		reqBody := RefreshRequest{RefreshToken: ""}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/refresh", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
-		rr := httptest.NewRecorder()
-
-		handler.ServeHTTP(rr, req)
-
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		assert.Contains(t, rr.Body.String(), "failed on the 'required' tag")
-	})
-
-	t.Run("gRPC error — invalid refresh", func(t *testing.T) {
+	t.Run("invalid refresh token", func(t *testing.T) {
 		mock := &mockAuthClient{
-			refreshTokenFunc: func(ctx context.Context, refreshToken string) (*authpb.RefreshTokenResponse, error) {
+			refreshTokenFunc: func(_ context.Context, _ string) (*authpb.RefreshTokenResponse, error) {
 				return nil, status.Error(codes.Unauthenticated, "invalid refresh token")
 			},
 		}
-		handler := RefreshHandler(mock)
-
-		reqBody := RefreshRequest{RefreshToken: "some-token-string-that-is-long-enough-here"}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/refresh", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
+		handler := RefreshHandler(mock, 3600, true)
+		req := httptest.NewRequest(http.MethodPost, "/refresh", nil)
+		req.AddCookie(&http.Cookie{Name: "refresh_token", Value: "invalid-token"})
 		rr := httptest.NewRecorder()
 
 		handler.ServeHTTP(rr, req)
 
 		assert.Equal(t, http.StatusUnauthorized, rr.Code)
 		assert.Contains(t, rr.Body.String(), "invalid refresh token")
+		assert.Empty(t, rr.Header().Values("Set-Cookie"))
 	})
 }
 
 func TestLogoutHandler(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		mock := &mockAuthClient{
-			logoutFunc: func(ctx context.Context, refreshToken string) error {
+			logoutFunc: func(_ context.Context, refreshToken string) error {
+				assert.Equal(t, "refresh-token", refreshToken)
 				return nil
 			},
 		}
-		handler := LogoutHandler(mock)
-
-		reqBody := LogoutRequest{RefreshToken: "some-refresh-token-string-long-enough"}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/logout", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
+		handler := LogoutHandler(mock, true)
+		req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+		req.AddCookie(&http.Cookie{Name: "refresh_token", Value: "refresh-token"})
 		rr := httptest.NewRecorder()
 
 		handler.ServeHTTP(rr, req)
 
-		assert.Equal(t, http.StatusOK, rr.Code)
+		require.Equal(t, http.StatusOK, rr.Code)
+		assert.JSONEq(t, `{"status":"logged out"}`, rr.Body.String())
 
-		var resp map[string]string
-		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
-		assert.Equal(t, "logged out", resp["status"])
+		cookies := rr.Result().Cookies()
+		require.Len(t, cookies, 1)
+		cookie := cookies[0]
+		assert.Equal(t, "refresh_token", cookie.Name)
+		assert.Empty(t, cookie.Value)
+		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, -1, cookie.MaxAge)
+		assert.True(t, cookie.HttpOnly)
+		assert.True(t, cookie.Secure)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 	})
 
-	t.Run("invalid body", func(t *testing.T) {
-		mock := &mockAuthClient{}
-		handler := LogoutHandler(mock)
+	for _, tt := range []struct {
+		name   string
+		cookie *http.Cookie
+	}{
+		{name: "missing cookie"},
+		{name: "empty cookie", cookie: &http.Cookie{Name: "refresh_token"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &mockAuthClient{
+				logoutFunc: func(_ context.Context, _ string) error {
+					t.Fatal("Auth called without a refresh token")
+					return nil
+				},
+			}
+			handler := LogoutHandler(mock, true)
+			req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+			if tt.cookie != nil {
+				req.AddCookie(tt.cookie)
+			}
+			rr := httptest.NewRecorder()
 
-		req := httptest.NewRequest(http.MethodPost, "/logout", bytes.NewReader([]byte("not json")))
-		req.Header.Set("Content-Type", "application/json")
-		rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
 
-		handler.ServeHTTP(rr, req)
-
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		assert.Contains(t, rr.Body.String(), "invalid request body")
-	})
-
-	t.Run("empty refresh_token — validation error", func(t *testing.T) {
-		mock := &mockAuthClient{}
-		handler := LogoutHandler(mock)
-
-		reqBody := LogoutRequest{RefreshToken: ""}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/logout", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
-		rr := httptest.NewRecorder()
-
-		handler.ServeHTTP(rr, req)
-
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-		assert.Contains(t, rr.Body.String(), "failed on the 'required' tag")
-	})
+			assert.Equal(t, http.StatusUnauthorized, rr.Code)
+			assert.Contains(t, rr.Body.String(), "missing refresh token")
+			assert.Empty(t, rr.Header().Values("Set-Cookie"))
+		})
+	}
 
 	t.Run("gRPC error", func(t *testing.T) {
 		mock := &mockAuthClient{
-			logoutFunc: func(ctx context.Context, refreshToken string) error {
+			logoutFunc: func(_ context.Context, _ string) error {
 				return status.Error(codes.InvalidArgument, "invalid refresh token")
 			},
 		}
-		handler := LogoutHandler(mock)
-
-		reqBody := LogoutRequest{RefreshToken: "some-refresh-token-string-long-enough"}
-		jsonBody, _ := json.Marshal(reqBody)
-		req := httptest.NewRequest(http.MethodPost, "/logout", bytes.NewReader(jsonBody))
-		req.Header.Set("Content-Type", "application/json")
+		handler := LogoutHandler(mock, true)
+		req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+		req.AddCookie(&http.Cookie{Name: "refresh_token", Value: "invalid-token"})
 		rr := httptest.NewRecorder()
 
 		handler.ServeHTTP(rr, req)
 
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
 		assert.Contains(t, rr.Body.String(), "invalid refresh token")
+		assert.Empty(t, rr.Header().Values("Set-Cookie"))
 	})
 }
