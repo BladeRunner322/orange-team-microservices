@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -54,8 +55,13 @@ func (uc *RefreshToken) Execute(ctx context.Context, rawRefreshToken string) (Re
 	// 1. Проверяем, что токен существует и получаем userID
 	userID, err := uc.refreshRepo.GetUserID(ctx, refreshToken)
 	if err != nil {
-		log.Warn("refresh token not found")
-		return Result{}, domain.ErrInvalidRefreshToken
+		if errors.Is(err, domain.ErrInvalidRefreshToken) {
+			log.Warn("refresh token not found")
+			return Result{}, domain.ErrInvalidRefreshToken
+		}
+
+		log.Error("failed to read refresh token", "error", err)
+		return Result{}, fmt.Errorf("read refresh token: %w", err)
 	}
 
 	// 2. Читаем пользователя, чтобы взять актуальную роль
