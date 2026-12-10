@@ -637,6 +637,7 @@ jobs:
           echo "→ Smoke test: /login with invalid credentials returns 401"
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/login" \
             -H "Content-Type: application/json" \
+            -H "X-CSRF-Protection: 1" \
             -d '{"email":"smoke-test@example.invalid","password":"wrongpassword123"}')
 
           if [ "$HTTP_CODE" != "401" ]; then

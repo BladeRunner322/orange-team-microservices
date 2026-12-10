@@ -17,7 +17,8 @@ if [ ! -f "$ENV" ]; then
     cp "api/postman/env.example.json" "$ENV"
 fi
 
-# Полный порядок прогона. Setup всегда идёт первым — он пишет токены в env.
+# При полном прогоне Setup идёт первым и сохраняет access-токены в env.
+# Auth входит заново, чтобы login, refresh и logout использовали один cookie jar.
 # rate_limit в конце: он создаёт нагрузку на /login, остальным тестам это
 # не нужно, а после остальных он уже ничего не сломает.
 ALL=(setup auth profiles exercises habits workouts leaderboard rate_limit)
