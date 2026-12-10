@@ -12,7 +12,8 @@ type LeaderboardResponse struct {
 
 // LeaderboardEntry — строка рейтинга с местом, пользователем и очками.
 type LeaderboardEntry struct {
-	Rank   int32  `json:"rank"`
-	UserID string `json:"user_id"`
-	Score  int64  `json:"score"`
+	Rank     int32  `json:"rank"`
+	UserID   string `json:"user_id"`
+	FullName string `json:"full_name,omitempty"`
+	Score    int64  `json:"score"`
 }

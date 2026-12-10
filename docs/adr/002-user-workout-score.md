@@ -28,13 +28,9 @@ SET user_workout_score = (
 `user_workout_score` **не хранится как отдельное поле** ни в одном сервисе.
 
 - **Источник истины:** таблица `workouts` (в Workouts-сервисе).
-- **Вычисление:** `SUM(workout_score) WHERE user_id = ? AND status = 'completed'`, считает Workouts по запросу.
-- **Как отдаётся клиенту:** `GET /users/me` в Gateway **будет делать** два **параллельных** gRPC-вызова (после реализации Workouts):
-  - `Profiles.GetProfile(user_id)` → профиль
-  - `Workouts.GetUserScore(user_id)` → сумма очков
-  - склеивает в один HTTP-ответ
-
-  **Текущее состояние:** пока Workouts не реализован, `GET /users/me` возвращает только профиль из Profiles.
+- **Вычисление.** Workouts по запросу суммирует `workout_score` завершённых тренировок пользователя с `deleted_at IS NULL`. Если таких тренировок нет, результат равен нулю.
+- **HTTP-ответ.** В `GET /users/me` Gateway параллельно вызывает `Profiles.GetMyProfile` и `Workouts.GetUserScore`. Оба сервиса получают ID текущего пользователя из gRPC metadata. Gateway объединяет профиль и очки в одном ответе.
+- **Доступность очков.** При успешном ответе Workouts Gateway добавляет `workout_score` и `workout_score_available: true`, в том числе при нулевой сумме. При ошибке Workouts Gateway возвращает профиль с `200 OK`, `workout_score: 0` и `workout_score_available: false`. Серверная ошибка Profiles приводит к `503`.
 
 **Никаких событий `workout.completed` в Profiles.** Никаких distributed-транзакций.
 
@@ -50,8 +46,8 @@ SET user_workout_score = (
 
 **Минусы:**
 
-- `GET /users/me` делает 2 gRPC-вызова вместо одного. Latency = `max(t_profiles, t_workouts)`, а не сумма, так как параллельно.
-- `SUM(workout_score)` — полносканирующий запрос по `workouts`. Нужен индекс `(user_id, status)`.
+- `GET /users/me` делает два параллельных gRPC-вызова. Время их выполнения определяется более долгим из двух вызовов.
+- Workouts суммирует очки при каждом запросе. Для поиска тренировок есть частичный индекс `(user_id, status)` по строкам с `deleted_at IS NULL`.
 
 **Когда пересмотреть:**
 

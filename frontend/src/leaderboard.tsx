@@ -1,53 +1,110 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ApiError, requestJSON } from './api'
 import './leaderboard.css'
 
-const rankings = {
-  daily: {
-    label: 'День',
-    date: '9 декабря 2026',
-    entries: [
-      { id: 'a82f…76dc', score: 1240 },
-      { id: '4b9e…c312', score: 980 },
-      { id: 'b6ad…0e17', score: 845 },
-      { id: '190c…a4f5', score: 760 },
-      { id: '7fe4…83bb', score: 615 },
-      { id: 'c2d8…db01', score: 480 },
-    ],
-  },
-  weekly: {
-    label: 'Неделя',
-    date: '7–13 декабря 2026',
-    entries: [
-      { id: '4b9e…c312', score: 5380 },
-      { id: 'a82f…76dc', score: 4970 },
-      { id: '190c…a4f5', score: 3620 },
-      { id: 'b6ad…0e17', score: 3280 },
-      { id: '7fe4…83bb', score: 2490 },
-      { id: 'c2d8…db01', score: 1780 },
-    ],
-  },
-  monthly: {
-    label: 'Месяц',
-    date: '1–31 декабря 2026',
-    entries: [
-      { id: 'b6ad…0e17', score: 16450 },
-      { id: 'a82f…76dc', score: 15240 },
-      { id: '4b9e…c312', score: 14610 },
-      { id: '190c…a4f5', score: 12980 },
-      { id: 'c2d8…db01', score: 9100 },
-      { id: '7fe4…83bb', score: 8450 },
-    ],
-  },
+const periodLabels = {
+  daily: 'День',
+  weekly: 'Неделя',
+  monthly: 'Месяц',
 }
 
-type Period = keyof typeof rankings
+type Period = keyof typeof periodLabels
 
 const periods = ['daily', 'weekly', 'monthly'] as const
 const formatScore = new Intl.NumberFormat('ru-RU')
+const formatTimestamp = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+})
 
-export function LeaderboardPage() {
+type LeaderboardEntry = {
+  rank: number
+  user_id: string
+  full_name?: string
+  score: number
+}
+
+type LeaderboardResponse = {
+  period_start: string
+  period_end: string
+  updated_at: string
+  entries: LeaderboardEntry[]
+}
+
+type LeaderboardResult =
+  | { period: Period; status: 'ready'; ranking: LeaderboardResponse }
+  | { period: Period; status: 'unavailable' | 'error' }
+
+function isTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
+  return !!value && typeof value === 'object' &&
+    'rank' in value && typeof value.rank === 'number' && Number.isInteger(value.rank) &&
+    'user_id' in value && typeof value.user_id === 'string' &&
+    (!('full_name' in value) || typeof value.full_name === 'string') &&
+    'score' in value && typeof value.score === 'number' && Number.isInteger(value.score)
+}
+
+function readLeaderboard(response: unknown): LeaderboardResponse {
+  if (
+    response && typeof response === 'object' &&
+    'period_start' in response && isTimestamp(response.period_start) &&
+    'period_end' in response && isTimestamp(response.period_end) &&
+    'updated_at' in response && isTimestamp(response.updated_at) &&
+    'entries' in response && Array.isArray(response.entries) && response.entries.every(isLeaderboardEntry)
+  ) {
+    return {
+      period_start: response.period_start,
+      period_end: response.period_end,
+      updated_at: response.updated_at,
+      entries: response.entries,
+    }
+  }
+
+  throw new ApiError('response', 'Invalid leaderboard response')
+}
+
+export function LeaderboardPage({ accessToken }: { accessToken: string }) {
   const [period, setPeriod] = useState<Period>('daily')
-  const ranking = rankings[period]
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<LeaderboardResult | null>(null)
+  const current = result?.period === period ? result : null
+  const ranking = current?.status === 'ready' ? current.ranking : null
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    requestJSON(`/leaderboard/${period}`, { accessToken, signal: controller.signal })
+      .then(readLeaderboard)
+      .then((ranking) => {
+        if (!controller.signal.aborted) {
+          setResult({ period, status: 'ready', ranking })
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          const status = error instanceof ApiError && error.status === 503 ? 'unavailable' : 'error'
+          setResult({ period, status })
+        }
+      })
+
+    return () => controller.abort()
+  }, [accessToken, period, attempt])
+
+  function selectPeriod(nextPeriod: Period) {
+    if (nextPeriod !== period) {
+      setResult(null)
+      setPeriod(nextPeriod)
+    }
+  }
+
+  function retry() {
+    setResult(null)
+    setAttempt((previous) => previous + 1)
+  }
 
   return (
     <div className="ranking">
@@ -60,41 +117,71 @@ export function LeaderboardPage() {
         <div className="ranking-toolbar">
           <div>
             <h2 id="ranking-title">Таблица лидеров</h2>
-            <p className="ranking-date" aria-live="polite">{ranking.date} · UTC</p>
+            {ranking && (
+              <p className="ranking-date">
+                С <time dateTime={ranking.period_start}>{formatTimestamp.format(new Date(ranking.period_start))}</time>
+                {' до '}
+                <time dateTime={ranking.period_end}>{formatTimestamp.format(new Date(ranking.period_end))}</time>
+                {' UTC'}
+              </p>
+            )}
           </div>
           <div className="ranking-periods" role="group" aria-label="Период рейтинга">
             {periods.map((option) => (
-              <button key={option} type="button" aria-pressed={option === period} onClick={() => setPeriod(option)}>
-                {rankings[option].label}
+              <button key={option} type="button" aria-pressed={option === period} onClick={() => selectPeriod(option)}>
+                {periodLabels[option]}
               </button>
             ))}
           </div>
         </div>
 
-        <table className="ranking-table" aria-labelledby="ranking-title">
-          <thead>
-            <tr>
-              <th scope="col">Место</th>
-              <th scope="col">Участник</th>
-              <th scope="col">Очки</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ranking.entries.map(({ id, score }, index) => (
-              <tr key={id}>
-                <td><span className="ranking-place">{index + 1}</span></td>
-                <th scope="row">
-                  <span className="ranking-participant">
-                    <span className="ranking-avatar" aria-hidden="true">{id.slice(0, 2)}</span>
-                    <span>{id}</span>
-                  </span>
-                </th>
-                <td>{formatScore.format(score)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="ranking-note">Демонстрационные данные</p>
+        {!current && <p className="ranking-note" role="status">Загружаем рейтинг…</p>}
+        {current?.status === 'error' && <p className="ranking-note" role="alert">Не удалось загрузить рейтинг.</p>}
+        {current?.status === 'unavailable' && (
+          <div className="ranking-note ranking-unavailable">
+            <p role="alert">Рейтинг временно недоступен.</p>
+            <button className="ranking-retry" type="button" onClick={retry}>Повторить</button>
+          </div>
+        )}
+        {ranking && (
+          <>
+            {ranking.entries.length === 0 ? (
+              <p className="ranking-note" role="status">За этот период пока нет участников.</p>
+            ) : (
+              <table className="ranking-table" aria-labelledby="ranking-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Место</th>
+                    <th scope="col">Участник</th>
+                    <th scope="col">Очки</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranking.entries.map(({ rank, user_id, full_name, score }) => {
+                    const participantName = full_name?.trim() || 'Участник'
+
+                    return (
+                      <tr key={user_id}>
+                        <td><span className="ranking-place">{rank}</span></td>
+                        <th scope="row">
+                          <span className="ranking-participant">
+                            <span className="ranking-avatar" aria-hidden="true">{Array.from(participantName)[0]}</span>
+                            <span>{participantName}</span>
+                          </span>
+                        </th>
+                        <td>{formatScore.format(score)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            <p className="ranking-note">
+              Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
+              {' UTC'}
+            </p>
+          </>
+        )}
       </section>
     </div>
   )

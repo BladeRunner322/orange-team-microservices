@@ -10,6 +10,7 @@ service AuthService {
   rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc GetAccountName(GetAccountNameRequest) returns (GetAccountNameResponse);
+  rpc GetAccountNames(GetAccountNamesRequest) returns (GetAccountNamesResponse);
 }
 
 message RegisterRequest {
@@ -69,4 +70,17 @@ message GetAccountNameRequest {
 
 message GetAccountNameResponse {
   string full_name = 1;
+}
+
+message GetAccountNamesRequest {
+  repeated string user_ids = 1;
+}
+
+message GetAccountNamesResponse {
+  repeated AccountName accounts = 1;
+}
+
+message AccountName {
+  string user_id   = 1;
+  string full_name = 2;
 }

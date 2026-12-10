@@ -192,7 +192,7 @@ export function App() {
       <Route element={account
         ? <AppLayout account={account} onLogout={signOut} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/leaderboard" element={account && <LeaderboardPage accessToken={account.accessToken} />} />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<h1>{title}</h1>} />
         ))}

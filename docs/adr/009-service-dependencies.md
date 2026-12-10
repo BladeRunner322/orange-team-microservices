@@ -18,7 +18,7 @@
 **Поток клиента:**
 
 ```
-Клиент → Gateway → {Auth, Profiles, Exercises, Habits, Workouts}
+Клиент → Gateway → {Auth, Profiles, Exercises, Habits, Workouts, Leaderboard}
 ```
 
 Gateway — единая точка входа для клиента. Клиент **не ходит** к бизнес-сервисам напрямую.
@@ -28,14 +28,11 @@ Gateway — единая точка входа для клиента. Клиен
 ```
 Workouts → Profiles   (GetProfile — коэффициент при создании тренировки)
 Workouts → Exercises  (GetExercise — тип для валидации и сложность для снапшота)
+Leaderboard → Workouts (GetTopScores — очки за период)
+Gateway → Auth         (GetAccountNames — имена участников рейтинга)
 ```
 
-**Планируется (уточнится отдельным ADR):**
-
-```
-Leaderboard → Workouts   (агрегация score — см. ADR-002 про /users/me)
-Leaderboard → Profiles   (если нужны данные профиля в лидерборде)
-```
+Gateway объединяет готовый топ из Leaderboard с именами аккаунтов из Auth по правилам [ADR-026](026-leaderboard.md).
 
 ### Правила
 
@@ -81,28 +78,15 @@ Gateway **не делает**:
 
 ### Состояние сервисов
 
-Статусы: ✅ — реализован, 📋 — в плане.
-
 | Сервис | Статус | Зовёт | Его зовут |
 |---|---|---|---|
 | **Auth** | ✅ | — | Gateway |
-| **Gateway** | ✅ | Auth, Profiles, Exercises, Habits, Workouts | клиенты |
+| **Gateway** | ✅ | Auth, Profiles, Exercises, Habits, Workouts, Leaderboard | клиенты |
 | **Profiles** | ✅ | — | Gateway, Workouts |
 | **Exercises** | ✅ | — | Gateway, Workouts |
 | **Habits** | ✅ | — | Gateway |
-| **Workouts** | ✅ | Profiles, Exercises | Gateway, Leaderboard (план) |
-| **Leaderboard** | 📋 | Workouts (план) | Gateway (план) |
-
-Целевая карта зависимостей (после реализации всех сервисов):
-
-```
-Клиент → Gateway → {Auth, Profiles, Exercises, Habits, Workouts, Leaderboard}
-
-Workouts → Profiles   (GetProfile)
-Workouts → Exercises  (GetExercise)
-
-Leaderboard → Workouts   (агрегация score)
-```
+| **Workouts** | ✅ | Profiles, Exercises | Gateway, Leaderboard |
+| **Leaderboard** | ✅ | Workouts | Gateway |
 
 Циклических зависимостей нет. Gateway — самый «связанный» узел, но это его роль.
 

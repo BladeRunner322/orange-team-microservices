@@ -88,6 +88,20 @@ func (c *AuthClient) GetAccountName(ctx context.Context, userID string) (string,
 	return resp.GetFullName(), nil
 }
 
+func (c *AuthClient) GetAccountNames(ctx context.Context, userIDs []string) (map[string]string, error) {
+	resp, err := c.client.GetAccountNames(ctx, &auth.GetAccountNamesRequest{UserIds: userIDs})
+	if err != nil {
+		return nil, err
+	}
+
+	accounts := resp.GetAccounts()
+	names := make(map[string]string, len(accounts))
+	for _, account := range accounts {
+		names[account.GetUserId()] = account.GetFullName()
+	}
+	return names, nil
+}
+
 // IsHealthy проверяет состояние gRPC-соединения для /ready Gateway.
 // Состояния Ready, Idle и Connecting проходят проверку.
 func (c *AuthClient) IsHealthy(ctx context.Context) error {

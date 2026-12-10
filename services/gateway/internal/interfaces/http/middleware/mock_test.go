@@ -42,6 +42,10 @@ func (m *mockAuthClient) GetAccountName(_ context.Context, _ string) (string, er
 	return "", errors.New("not implemented")
 }
 
+func (m *mockAuthClient) GetAccountNames(_ context.Context, _ []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (m *mockAuthClient) Close() {}
 
 // nextHandler возвращает простой handler, который отвечает 200.

@@ -614,7 +614,7 @@ orange-team-microservices/
 │  • Проксирует /exercises в Exercises (чтение — user, мутации — admin)         │
 │  • Проксирует /habits в Habits (чтение и мутации — user)                      │
 │  • Проксирует /workouts в Workouts                                            │
-│  • Проксирует /leaderboard в Leaderboard                                      │
+│  • Объединяет топ Leaderboard и имена участников из Auth                     │
 │  • Логирует запросы, собирает метрики                                         │
 └──────────────┬────────────────────────────────────────────────────────────────┘
                │ gRPC
@@ -624,6 +624,7 @@ orange-team-microservices/
 │                                                                               │
 │  gRPC-методы:                                                                 │
 │  • Register, Login, ValidateToken, RefreshToken, Logout                       │
+│  • GetAccountName, GetAccountNames                                            │
 │                                                                               │
 │  • JWT (HS256) с claims: user_id, role (user|admin)                           │
 │  • Refresh-токены в Redis с rotation                                          │
@@ -774,6 +775,7 @@ orange-team-microservices/
 │  GET    /leaderboard/daily     → Leaderboard.GetDaily                         │
 │  GET    /leaderboard/weekly    → Leaderboard.GetWeekly                        │
 │  GET    /leaderboard/monthly   → Leaderboard.GetMonthly                       │
+│    Для непустого топа этих маршрутов → Auth.GetAccountNames                   │
 └────────────┬──────────────────────────┬──────────────────────────┬────────────┘
              │                          │                          │
              │ gRPC                     │ gRPC                     │ gRPC
@@ -1027,7 +1029,7 @@ go mod vendor
 
 - Протокол: gRPC
 
-- gRPC-методы: `Register`, `Login`, `ValidateToken`, `RefreshToken`, `Logout`
+- gRPC-методы: `Register`, `Login`, `ValidateToken`, `RefreshToken`, `Logout`, `GetAccountName`, `GetAccountNames`
 
 - Порт: 50051
 
@@ -1398,7 +1400,31 @@ curl http://localhost:8081/metrics
 >
 > **`GET /users/me`** параллельно запрашивает профиль в Profiles и балл за тренировки в Workouts. При успешном ответе Workouts возвращаются `workout_score` и `workout_score_available: true`, в том числе при нулевом балле. При ошибке Workouts Gateway возвращает профиль с HTTP 200, `workout_score: 0` и `workout_score_available: false`. При серверной ошибке Profiles запрос возвращает HTTP 503.
 >
-> `user_id` берётся из JWT и передаётся через gRPC metadata (`x-user-id`). В маршрутах `PATCH` и `DELETE /workouts/{workoutId}/exercises/{exerciseId}` параметр `exerciseId` — ID записи упражнения внутри тренировки. При добавлении упражнения `exercise_id` в теле запроса — ID упражнения из каталога.
+> Для операций от имени текущего пользователя Gateway берёт `user_id` из JWT и передаёт его через gRPC metadata (`x-user-id`). В маршрутах `PATCH` и `DELETE /workouts/{workoutId}/exercises/{exerciseId}` параметр `exerciseId` — ID записи упражнения внутри тренировки. При добавлении упражнения `exercise_id` в теле запроса — ID упражнения из каталога.
+
+#### HTTP-контракт рейтинга
+
+Маршруты `GET /leaderboard/daily`, `GET /leaderboard/weekly` и `GET /leaderboard/monthly` возвращают JSON одинаковой формы. Границы периода указаны в UTC. Начало входит в период, конец исключён. `updated_at` показывает время обновления снимка рейтинга.
+
+```json
+{
+  "period_start": "2026-12-10T00:00:00Z",
+  "period_end": "2026-12-11T00:00:00Z",
+  "updated_at": "2026-12-10T10:29:00Z",
+  "entries": [
+    {
+      "rank": 1,
+      "user_id": "da9af6c4-e9be-44d7-8eb3-bb6de362bc51",
+      "full_name": "Мария Иванова",
+      "score": 1011
+    }
+  ]
+}
+```
+
+`full_name` — необязательное поле. Gateway запрашивает имена в Auth одним вызовом для непустого топа. Если имя недоступно, соответствующая строка приходит без `full_name` с сохранением места, `user_id` и очков. При ошибке запроса к Auth готовый топ также возвращается с `200 OK`, без имён.
+
+Пустой рассчитанный топ возвращается с `200 OK` и `"entries": []`. Если снимок рейтинга за выбранный период ещё не готов, Gateway возвращает `503`. Подробности описаны в [ADR-026](docs/adr/026-leaderboard.md).
 
 #### HTTP-контракт сессии
 
@@ -2459,7 +2485,12 @@ task postman -- setup auth rate_limit
 
 ### Браузерные тесты фронтенда
 
-Playwright запускает Vite и подменяет ответы Gateway. Тесты проверяют вход с возвратом на запрошенную страницу, восстановление сессии и имени после перезагрузки, истечение сессии, повтор после сетевого сбоя и выход. Для запуска из корня проекта установите зависимости и Chromium:
+Playwright запускает Vite и подменяет ответы Gateway. Браузерные тесты можно запускать без Docker и PostgreSQL.
+
+- Тесты сессии проверяют вход с возвратом на запрошенную страницу, восстановление сессии и имени после перезагрузки, истечение сессии, повтор после сетевого сбоя и выход.
+- Тесты рейтинга проверяют дневную таблицу, пустой топ, повтор запроса выбранного периода после `503` и отмену предыдущего запроса при быстром переключении.
+
+Для запуска из корня проекта установите зависимости и Chromium.
 
 ```bash
 npm --prefix frontend ci
@@ -2471,6 +2502,12 @@ npm --prefix frontend run test:browser
 
 ```bash
 PLAYWRIGHT_CHANNEL=chrome npm --prefix frontend run test:browser
+```
+
+Чтобы посмотреть шаги тестов рейтинга в интерфейсе Playwright, остановите запущенный `task frontend:run`, если он работает, и выполните:
+
+```bash
+npm --prefix frontend run test:browser -- leaderboard.spec.ts --ui
 ```
 
 ## Управление миграциями
@@ -2588,6 +2625,7 @@ task <service-name>:migrate-create -- create_users_table
 | `WORKOUTS_GRPC_ADDR` | `workouts-service:50055` | Адрес Workouts Service для gRPC-вызовов |
 | `LEADERBOARD_GRPC_ADDR` | `leaderboard-service:50056` | Адрес Leaderboard Service для gRPC-вызовов |
 | `GATEWAY_TIMEOUT` | `10s` | Таймаут исходящих gRPC-запросов Gateway |
+| `GATEWAY_LEADERBOARD_NAMES_TIMEOUT` | `500ms` | Таймаут запроса имён участников рейтинга через `Auth.GetAccountNames`. Значение должно быть положительным |
 | `REFRESH_TOKEN_TTL` | `720h` | Срок жизни refresh cookie, не менее секунды. Используйте тот же срок, что в `services/auth/.env` |
 | `GATEWAY_AUTH_COOKIE_SECURE` | `true` | Атрибут `Secure` для refresh cookie. `false` используется для локального HTTP |
 | `GATEWAY_AUTH_TRUSTED_ORIGINS` | Пустой список | Доверенные origin через запятую, со схемой и портом при необходимости, без пути и завершающего слеша |

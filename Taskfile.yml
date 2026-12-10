@@ -24,6 +24,7 @@ includes:
   habits:    ./taskfiles/habits.yml
   workouts:    ./taskfiles/workouts.yml
   leaderboard: ./taskfiles/leaderboard.yml
+  frontend: ./taskfiles/frontend.yml
 
 tasks:
   # ============================================================
@@ -166,6 +167,7 @@ tasks:
 
   sops:encrypt:
     desc: Зашифровать файлы по TARGET
+    silent: true
     env:
       SOPS_TARGET: '{{.TARGET}}'
     cmds:
@@ -205,6 +207,7 @@ tasks:
 
   sops:decrypt:
     desc: Расшифровать файлы по TARGET
+    silent: true
     env:
       SOPS_TARGET: '{{.TARGET}}'
     cmds:
