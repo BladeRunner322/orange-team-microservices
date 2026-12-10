@@ -19,5 +19,6 @@ type AuthClientInterface interface {
 	RefreshToken(ctx context.Context, refreshToken string) (*auth.RefreshTokenResponse, error)
 	Logout(ctx context.Context, refreshToken string) error
 	GetAccountName(ctx context.Context, userID string) (string, error)
+	GetAccountNames(ctx context.Context, userIDs []string) (map[string]string, error)
 	Close()
 }

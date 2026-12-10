@@ -30,3 +30,14 @@ func (m *UserModel) Scan(row postgres.Row) error {
 		&m.UpdatedAt,
 	)
 }
+
+// AccountNameModel — имя аккаунта и его идентификатор.
+type AccountNameModel struct {
+	ID       uuid.UUID
+	FullName string
+}
+
+// Scan читает идентификатор и имя аккаунта из строки БД.
+func (m *AccountNameModel) Scan(row postgres.Row) error {
+	return row.Scan(&m.ID, &m.FullName)
+}

@@ -62,4 +62,8 @@ func (m *mockAuthClient) GetAccountName(ctx context.Context, userID string) (str
 	return "Test User", nil
 }
 
+func (m *mockAuthClient) GetAccountNames(_ context.Context, _ []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (m *mockAuthClient) Close() {}

@@ -60,3 +60,17 @@ func protoRefreshTokenResponseFromTokens(accessToken, refreshToken string) *auth
 		TokenType:    "Bearer",
 	}
 }
+
+// protoGetAccountNamesResponseFromAccounts преобразует найденные имена в ответ gRPC.
+func protoGetAccountNamesResponseFromAccounts(accounts []ports.AccountName) *auth.GetAccountNamesResponse {
+	names := make([]*auth.AccountName, 0, len(accounts))
+	for _, account := range accounts {
+		names = append(names, &auth.AccountName{
+			UserId:   account.UserID.String(),
+			FullName: account.FullName,
+		})
+	}
+
+	resp := &auth.GetAccountNamesResponse{Accounts: names}
+	return resp
+}

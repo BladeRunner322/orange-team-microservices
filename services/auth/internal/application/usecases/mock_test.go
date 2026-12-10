@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/application/ports"
@@ -53,6 +54,26 @@ func (m *mockRepository) FindByID(ctx context.Context, id uuid.UUID) (domain.Use
 		}
 	}
 	return domain.User{}, domain.ErrUserNotFound
+}
+
+func (m *mockRepository) FindAccountNames(ctx context.Context, ids []uuid.UUID) ([]ports.AccountName, error) {
+	names := make([]ports.AccountName, 0, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+	if m.err != nil {
+		return nil, m.err
+	}
+
+	for _, user := range m.users {
+		if slices.Contains(ids, user.ID()) {
+			names = append(names, ports.AccountName{
+				UserID:   user.ID(),
+				FullName: user.FullName().String(),
+			})
+		}
+	}
+	return names, nil
 }
 
 // mockTokenManager реализует ports.TokenManager

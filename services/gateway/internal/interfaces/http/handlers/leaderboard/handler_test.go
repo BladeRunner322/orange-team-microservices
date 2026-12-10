@@ -26,7 +26,7 @@ func TestLeaderboardHandlers(t *testing.T) {
 
 	tests := []struct {
 		path      string
-		handler   func(ports.LeaderboardClientInterface) http.HandlerFunc
+		handler   func(ports.LeaderboardClientInterface, accountNamesClient) http.HandlerFunc
 		periodEnd time.Time
 	}{
 		{"/leaderboard/daily", GetDailyHandler, periodStart.AddDate(0, 0, 1)},
@@ -40,7 +40,7 @@ func TestLeaderboardHandlers(t *testing.T) {
 
 			t.Run("готовый пустой рейтинг", func(t *testing.T) {
 				rr := httptest.NewRecorder()
-				tt.handler(mock).ServeHTTP(rr, req)
+				tt.handler(mock, nil).ServeHTTP(rr, req)
 
 				require.Equal(t, http.StatusOK, rr.Code)
 				var resp LeaderboardResponse
@@ -55,11 +55,69 @@ func TestLeaderboardHandlers(t *testing.T) {
 				mock := &mockLeaderboardClient{
 					err: status.Error(codes.Unavailable, "leaderboard is temporarily unavailable"),
 				}
-				tt.handler(mock).ServeHTTP(rr, req)
+				tt.handler(mock, nil).ServeHTTP(rr, req)
 
 				assert.Equal(t, http.StatusServiceUnavailable, rr.Code)
 				assert.Contains(t, rr.Body.String(), "leaderboard is temporarily unavailable")
 			})
+		})
+	}
+}
+
+func TestDailyLeaderboardAccountNames(t *testing.T) {
+	const firstID = "9ab37424-ce64-4904-a5fb-7c63fb166c4e"
+	const secondID = "cc2f6d20-ed7e-4154-8e24-82b822fde7c1"
+
+	leaderboardClient := &mockLeaderboardClient{
+		daily: &leaderboardpb.GetLeaderboardResponse{
+			Entries: []*leaderboardpb.LeaderboardEntry{
+				{Rank: 1, UserId: firstID, Score: 1011},
+				{Rank: 2, UserId: secondID, Score: 698},
+			},
+		},
+	}
+
+	tests := []struct {
+		name        string
+		names       map[string]string
+		authErr     error
+		wantEntries []LeaderboardEntry
+	}{
+		{
+			name:  "имена добавляются по UUID",
+			names: map[string]string{secondID: "Иван Петров", firstID: "Мария Иванова"},
+			wantEntries: []LeaderboardEntry{
+				{Rank: 1, UserID: firstID, FullName: "Мария Иванова", Score: 1011},
+				{Rank: 2, UserID: secondID, FullName: "Иван Петров", Score: 698},
+			},
+		},
+		{
+			name:    "рейтинг доступен при сбое Auth",
+			authErr: status.Error(codes.Unavailable, "auth is temporarily unavailable"),
+			wantEntries: []LeaderboardEntry{
+				{Rank: 1, UserID: firstID, Score: 1011},
+				{Rank: 2, UserID: secondID, Score: 698},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authClient := &mockAccountNamesClient{names: tt.names, err: tt.authErr}
+			req := httptest.NewRequest(http.MethodGet, "/leaderboard/daily", nil)
+			rr := httptest.NewRecorder()
+
+			GetDailyHandler(leaderboardClient, authClient).ServeHTTP(rr, req)
+
+			require.Equal(t, http.StatusOK, rr.Code)
+			assert.Equal(t, [][]string{{firstID, secondID}}, authClient.calls)
+
+			var resp LeaderboardResponse
+			require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
+			assert.Equal(t, tt.wantEntries, resp.Entries)
+			if tt.authErr != nil {
+				assert.NotContains(t, rr.Body.String(), `"full_name"`)
+			}
 		})
 	}
 }

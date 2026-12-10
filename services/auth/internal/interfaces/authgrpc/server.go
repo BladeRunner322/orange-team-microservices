@@ -19,12 +19,13 @@ var _ auth.AuthServiceServer = (*Server)(nil)
 
 type Server struct {
 	auth.UnimplementedAuthServiceServer
-	registerUC       *usecases.Register
-	loginUC          *usecases.Login
-	validateTokenUC  *usecases.Validate
-	refreshTokenUC   *usecases.RefreshToken
-	logoutUC         *usecases.Logout
-	getAccountNameUC *usecases.GetAccountName
+	registerUC        *usecases.Register
+	loginUC           *usecases.Login
+	validateTokenUC   *usecases.Validate
+	refreshTokenUC    *usecases.RefreshToken
+	logoutUC          *usecases.Logout
+	getAccountNameUC  *usecases.GetAccountName
+	getAccountNamesUC *usecases.GetAccountNames
 }
 
 func NewServer(
@@ -34,14 +35,16 @@ func NewServer(
 	refreshTokenUC *usecases.RefreshToken,
 	logoutUC *usecases.Logout,
 	getAccountNameUC *usecases.GetAccountName,
+	getAccountNamesUC *usecases.GetAccountNames,
 ) *Server {
 	return &Server{
-		registerUC:       registerUC,
-		loginUC:          loginUC,
-		validateTokenUC:  validateTokenUC,
-		refreshTokenUC:   refreshTokenUC,
-		logoutUC:         logoutUC,
-		getAccountNameUC: getAccountNameUC,
+		registerUC:        registerUC,
+		loginUC:           loginUC,
+		validateTokenUC:   validateTokenUC,
+		refreshTokenUC:    refreshTokenUC,
+		logoutUC:          logoutUC,
+		getAccountNameUC:  getAccountNameUC,
+		getAccountNamesUC: getAccountNamesUC,
 	}
 }
 
@@ -142,4 +145,27 @@ func (s *Server) GetAccountName(
 	}
 
 	return &auth.GetAccountNameResponse{FullName: fullName}, nil
+}
+
+func (s *Server) GetAccountNames(
+	ctx context.Context,
+	req *auth.GetAccountNamesRequest,
+) (*auth.GetAccountNamesResponse, error) {
+	rawIDs := req.GetUserIds()
+	userIDs := make([]uuid.UUID, 0, len(rawIDs))
+	for _, rawID := range rawIDs {
+		userID, err := uuid.Parse(rawID)
+		if err != nil || userID == uuid.Nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid user id")
+		}
+		userIDs = append(userIDs, userID)
+	}
+
+	accounts, err := s.getAccountNamesUC.Execute(ctx, userIDs)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "internal server error")
+	}
+
+	resp := protoGetAccountNamesResponseFromAccounts(accounts)
+	return resp, nil
 }

@@ -21,6 +21,7 @@ const formatTimestamp = new Intl.DateTimeFormat('ru-RU', {
 type LeaderboardEntry = {
   rank: number
   user_id: string
+  full_name?: string
   score: number
 }
 
@@ -41,6 +42,7 @@ function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
   return !!value && typeof value === 'object' &&
     'rank' in value && typeof value.rank === 'number' && Number.isInteger(value.rank) &&
     'user_id' in value && typeof value.user_id === 'string' &&
+    (!('full_name' in value) || typeof value.full_name === 'string') &&
     'score' in value && typeof value.score === 'number' && Number.isInteger(value.score)
 }
 
@@ -137,18 +139,22 @@ export function LeaderboardPage({ accessToken }: { accessToken: string }) {
                 </tr>
               </thead>
               <tbody>
-                {ranking.entries.map(({ rank, user_id, score }) => (
-                  <tr key={user_id}>
-                    <td><span className="ranking-place">{rank}</span></td>
-                    <th scope="row">
-                      <span className="ranking-participant">
-                        <span className="ranking-avatar" aria-hidden="true">{user_id.slice(0, 2)}</span>
-                        <span>{user_id}</span>
-                      </span>
-                    </th>
-                    <td>{formatScore.format(score)}</td>
-                  </tr>
-                ))}
+                {ranking.entries.map(({ rank, user_id, full_name, score }) => {
+                  const participantName = full_name?.trim() || 'Участник'
+
+                  return (
+                    <tr key={user_id}>
+                      <td><span className="ranking-place">{rank}</span></td>
+                      <th scope="row">
+                        <span className="ranking-participant">
+                          <span className="ranking-avatar" aria-hidden="true">{Array.from(participantName)[0]}</span>
+                          <span>{participantName}</span>
+                        </span>
+                      </th>
+                      <td>{formatScore.format(score)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
             <p className="ranking-note">

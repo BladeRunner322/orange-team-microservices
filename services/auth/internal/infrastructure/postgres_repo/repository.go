@@ -130,3 +130,42 @@ func (r *Repository) FindByID(ctx context.Context, id uuid.UUID) (domain.User, e
 
 	return user, nil
 }
+
+// FindAccountNames возвращает имена найденных аккаунтов по их идентификаторам.
+func (r *Repository) FindAccountNames(ctx context.Context, ids []uuid.UUID) ([]ports.AccountName, error) {
+	names := make([]ports.AccountName, 0, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, r.opTimeout)
+	defer cancel()
+
+	query := `
+		SELECT id, full_name
+		FROM auth.users
+		WHERE id = ANY($1::uuid[])
+	`
+
+	rows, err := r.queryExecutor(ctx).Query(ctx, query, ids)
+	if err != nil {
+		return nil, fmt.Errorf("find account names: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var m AccountNameModel
+		if err := m.Scan(rows); err != nil {
+			return nil, fmt.Errorf("scan account name: %w", err)
+		}
+		names = append(names, ports.AccountName{
+			UserID:   m.ID,
+			FullName: m.FullName,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read account names: %w", err)
+	}
+
+	return names, nil
+}

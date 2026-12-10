@@ -240,9 +240,9 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Delete("/workouts/{workoutId}/exercises/{exerciseId}", workoutshandlers.DeleteWorkoutExerciseHandler(workoutsClient))
 
 		// Leaderboard
-		r.Get("/leaderboard/daily", leaderboardhandlers.GetDailyHandler(leaderboardClient))
-		r.Get("/leaderboard/weekly", leaderboardhandlers.GetWeeklyHandler(leaderboardClient))
-		r.Get("/leaderboard/monthly", leaderboardhandlers.GetMonthlyHandler(leaderboardClient))
+		r.Get("/leaderboard/daily", leaderboardhandlers.GetDailyHandler(leaderboardClient, authClient))
+		r.Get("/leaderboard/weekly", leaderboardhandlers.GetWeeklyHandler(leaderboardClient, authClient))
+		r.Get("/leaderboard/monthly", leaderboardhandlers.GetMonthlyHandler(leaderboardClient, authClient))
 	})
 
 	// 13. Admin-only маршруты (RBAC: role == admin)

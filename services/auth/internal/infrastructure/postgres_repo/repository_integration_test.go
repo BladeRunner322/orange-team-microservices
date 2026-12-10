@@ -11,8 +11,10 @@ import (
 
 	"github.com/BladeRunner322/orange-team-microservices/pkg/pgconfig"
 	"github.com/BladeRunner322/orange-team-microservices/pkg/postgres"
+	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/auth/internal/domain"
 	trmpgx "github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
@@ -117,6 +119,27 @@ func runRepositoryTests(t *testing.T, repo *Repository) {
 
 		assert.Equal(t, user.ID(), found.ID())
 		assert.Equal(t, user.Email().String(), found.Email().String())
+	})
+
+	t.Run("FindAccountNames returns names for existing users", func(t *testing.T) {
+		first := newUser("account-name-first@example.com")
+		secondEmail, err := domain.NewEmail("account-name-second@example.com")
+		require.NoError(t, err)
+		secondName, err := domain.NewFullName("Second User")
+		require.NoError(t, err)
+		second := domain.NewUser(secondEmail, first.PasswordHash(), secondName)
+
+		require.NoError(t, repo.Save(ctx, first))
+		require.NoError(t, repo.Save(ctx, second))
+
+		ids := []uuid.UUID{first.ID(), uuid.New(), second.ID()}
+		names, err := repo.FindAccountNames(ctx, ids)
+
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []ports.AccountName{
+			{UserID: first.ID(), FullName: first.FullName().String()},
+			{UserID: second.ID(), FullName: second.FullName().String()},
+		}, names)
 	})
 
 	t.Run("FindByEmail not found returns ErrUserNotFound", func(t *testing.T) {
