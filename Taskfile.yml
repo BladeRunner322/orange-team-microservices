@@ -24,6 +24,7 @@ includes:
   habits:    ./taskfiles/habits.yml
   workouts:    ./taskfiles/workouts.yml
   leaderboard: ./taskfiles/leaderboard.yml
+  frontend: ./taskfiles/frontend.yml
 
 tasks:
   # ============================================================

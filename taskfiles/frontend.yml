@@ -1,0 +1,8 @@
+version: '3'
+
+tasks:
+  run:
+    desc: Run frontend locally
+    dir: frontend
+    cmds:
+      - npm run dev -- --host localhost --port 5173 --strictPort
