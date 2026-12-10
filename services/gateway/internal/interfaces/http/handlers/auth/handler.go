@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
+	"github.com/BladeRunner322/orange-team-microservices/pkg/ctxkeys"
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/interfaces/http/httputil"
 )
@@ -107,5 +108,25 @@ func LogoutHandler(authClient ports.AuthClientInterface, cookieSecure bool) http
 
 		http.SetCookie(w, newRefreshCookie("", -1, cookieSecure))
 		httputil.SendJSON(w, http.StatusOK, map[string]string{"status": "logged out"})
+	}
+}
+
+// GetAccountHandler возвращает имя текущего аккаунта.
+func GetAccountHandler(authClient ports.AuthClientInterface) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := ctxkeys.UserIDFromContext(r.Context())
+		if !ok || userID == "" {
+			httputil.SendError(w, http.StatusUnauthorized, "missing user id")
+			return
+		}
+
+		fullName, err := authClient.GetAccountName(r.Context(), userID)
+		if err != nil {
+			code, message := httputil.GrpcErrorToHTTP(err)
+			httputil.SendError(w, code, message)
+			return
+		}
+
+		httputil.SendJSON(w, http.StatusOK, map[string]string{"full_name": fullName})
 	}
 }

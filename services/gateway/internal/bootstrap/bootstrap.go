@@ -206,7 +206,10 @@ func New(cfg config.Config, log *logger.Logger) (_ *App, err error) {
 		r.Use(middleware.AuthMiddleware(authClient))
 		r.Use(middleware.RateLimitMiddleware(limiter, trustedProxies, cfg.RateLimit, log))
 
-		// Users
+		// Аккаунт (Auth)
+		r.Get("/account/me", authhandlers.GetAccountHandler(authClient))
+
+		// Профиль пользователя (Profiles)
 		r.Get("/users/me", profileshandlers.GetUserHandler(profilesClient, workoutsClient))
 		r.Patch("/users/me", profileshandlers.PatchUserHandler(profilesClient))
 		r.Delete("/users/me", profileshandlers.DeleteUserHandler(profilesClient))

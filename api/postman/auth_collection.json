@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "1. Auth — refresh / logout / errors",
-    "description": "Вход, ротация refresh cookie, выход и негативные сценарии в одном прогоне. Setup регистрирует пользователя перед запуском Auth.",
+    "description": "Вход, ротация refresh cookie, проверка имени аккаунта, выход и негативные сценарии в одном прогоне. Setup регистрирует пользователя перед запуском Auth.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -67,7 +67,49 @@
       ]
     },
     {
-      "name": "2. Protected without token → 401",
+      "name": "2. Get current account",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }],
+        "url": { "raw": "{{base_url}}/account/me", "host": ["{{base_url}}"], "path": ["account", "me"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Account name matches the registered user', function () {",
+              "    pm.expect(pm.response.json().full_name).to.equal(pm.environment.get('fullName').trim());",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Get current account without token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/account/me", "host": ["{{base_url}}"], "path": ["account", "me"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 401', function () { pm.response.to.have.status(401); });",
+              "pm.test('Error mentions missing header', function () {",
+              "    pm.expect(pm.response.json().error).to.include('missing Authorization header');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Protected without token → 401",
       "request": {
         "method": "GET",
         "header": [],
@@ -88,7 +130,7 @@
       ]
     },
     {
-      "name": "3. Protected with invalid token → 401",
+      "name": "5. Protected with invalid token → 401",
       "request": {
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer invalidtoken", "type": "text" }],
@@ -109,7 +151,7 @@
       ]
     },
     {
-      "name": "4. Logout success",
+      "name": "6. Logout success",
       "request": {
         "method": "POST",
         "header": [{ "key": "X-CSRF-Protection", "value": "1" }],
@@ -135,7 +177,7 @@
       ]
     },
     {
-      "name": "5. Refresh after logout → 401",
+      "name": "7. Refresh after logout → 401",
       "request": {
         "method": "POST",
         "header": [{ "key": "X-CSRF-Protection", "value": "1" }],
@@ -156,7 +198,7 @@
       ]
     },
     {
-      "name": "6. Refresh with invalid token → 401",
+      "name": "8. Refresh with invalid token → 401",
       "protocolProfileBehavior": { "disableCookies": true },
       "request": {
         "method": "POST",

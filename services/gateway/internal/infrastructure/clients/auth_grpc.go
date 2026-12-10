@@ -80,6 +80,14 @@ func (c *AuthClient) Logout(ctx context.Context, refreshToken string) error {
 	return err
 }
 
+func (c *AuthClient) GetAccountName(ctx context.Context, userID string) (string, error) {
+	resp, err := c.client.GetAccountName(ctx, &auth.GetAccountNameRequest{UserId: userID})
+	if err != nil {
+		return "", err
+	}
+	return resp.GetFullName(), nil
+}
+
 // IsHealthy проверяет состояние gRPC-соединения для /ready Gateway.
 // Состояния Ready, Idle и Connecting проходят проверку.
 func (c *AuthClient) IsHealthy(ctx context.Context) error {

@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -17,11 +19,12 @@ var _ auth.AuthServiceServer = (*Server)(nil)
 
 type Server struct {
 	auth.UnimplementedAuthServiceServer
-	registerUC      *usecases.Register
-	loginUC         *usecases.Login
-	validateTokenUC *usecases.Validate
-	refreshTokenUC  *usecases.RefreshToken
-	logoutUC        *usecases.Logout
+	registerUC       *usecases.Register
+	loginUC          *usecases.Login
+	validateTokenUC  *usecases.Validate
+	refreshTokenUC   *usecases.RefreshToken
+	logoutUC         *usecases.Logout
+	getAccountNameUC *usecases.GetAccountName
 }
 
 func NewServer(
@@ -30,13 +33,15 @@ func NewServer(
 	validateTokenUC *usecases.Validate,
 	refreshTokenUC *usecases.RefreshToken,
 	logoutUC *usecases.Logout,
+	getAccountNameUC *usecases.GetAccountName,
 ) *Server {
 	return &Server{
-		registerUC:      registerUC,
-		loginUC:         loginUC,
-		validateTokenUC: validateTokenUC,
-		refreshTokenUC:  refreshTokenUC,
-		logoutUC:        logoutUC,
+		registerUC:       registerUC,
+		loginUC:          loginUC,
+		validateTokenUC:  validateTokenUC,
+		refreshTokenUC:   refreshTokenUC,
+		logoutUC:         logoutUC,
+		getAccountNameUC: getAccountNameUC,
 	}
 }
 
@@ -117,4 +122,24 @@ func (s *Server) Logout(
 		return nil, status.Error(codes.Internal, "internal server error")
 	}
 	return &auth.LogoutResponse{}, nil
+}
+
+func (s *Server) GetAccountName(
+	ctx context.Context,
+	req *auth.GetAccountNameRequest,
+) (*auth.GetAccountNameResponse, error) {
+	userID, err := uuid.Parse(req.GetUserId())
+	if err != nil || userID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid user id")
+	}
+
+	fullName, err := s.getAccountNameUC.Execute(ctx, userID)
+	if errors.Is(err, domain.ErrUserNotFound) {
+		return nil, status.Error(codes.NotFound, "user not found")
+	}
+	if err != nil {
+		return nil, status.Error(codes.Internal, "internal server error")
+	}
+
+	return &auth.GetAccountNameResponse{FullName: fullName}, nil
 }
