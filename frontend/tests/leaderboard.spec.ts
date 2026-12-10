@@ -103,3 +103,102 @@ test('быстрое переключение периода отменяет п
   await expect(page.getByRole('rowheader', { name: 'Анна Смирнова' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('при смене периода во время восстановления загружается выбранный рейтинг', async ({ page }) => {
+  let finishRefresh!: () => void
+  const pendingRefresh = new Promise<void>((resolve) => { finishRefresh = resolve })
+  const leaderboardRequests: string[] = []
+  let refreshRequests = 0
+
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: daily }))
+  await page.route('**/api/leaderboard/weekly', (route) => {
+    leaderboardRequests.push('weekly')
+    return route.fulfill({ status: 401 })
+  })
+  await page.route('**/api/leaderboard/monthly', (route) => {
+    leaderboardRequests.push('monthly')
+    expect(route.request().headers().authorization).toBe('Bearer renewed-token')
+    return route.fulfill({ json: monthly })
+  })
+
+  await page.goto('/app/leaderboard')
+  await expect(page.getByRole('rowheader', { name: 'Мария Иванова' })).toBeVisible()
+
+  await page.route('**/api/refresh', async (route) => {
+    refreshRequests++
+    await pendingRefresh
+    await route.fulfill({ json: { access_token: 'renewed-token' } })
+  })
+
+  try {
+    const refreshStarted = page.waitForRequest('**/api/refresh')
+    await page.getByRole('button', { name: 'Неделя' }).click()
+    await refreshStarted
+    await page.getByRole('button', { name: 'Месяц' }).click()
+    await expect(page.getByRole('button', { name: 'Месяц' })).toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    finishRefresh()
+  }
+
+  await expect(page.getByRole('rowheader', { name: 'Анна Смирнова' })).toBeVisible()
+  expect(leaderboardRequests).toEqual(['weekly', 'monthly'])
+  expect(refreshRequests).toBe(1)
+})
+
+test('при 401 от refresh открывается форма входа', async ({ page }) => {
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: daily }))
+  await page.route('**/api/leaderboard/weekly', (route) => route.fulfill({ status: 401 }))
+
+  await page.goto('/app/leaderboard')
+  await expect(page.getByRole('rowheader', { name: 'Мария Иванова' })).toBeVisible()
+  await page.route('**/api/refresh', (route) => route.fulfill({ status: 401 }))
+  await page.getByRole('button', { name: 'Неделя' }).click()
+
+  await expect(page).toHaveURL(/\/app\/login$/)
+  await expect(page.getByRole('heading', { name: 'Вход в приложение' })).toBeVisible()
+})
+
+test('после сбоя refresh можно восстановить сессию и остаться на выбранном периоде', async ({ page }) => {
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: daily }))
+  await page.route('**/api/leaderboard/weekly', (route) => {
+    if (route.request().headers().authorization === 'Bearer renewed-token') {
+      return route.fulfill({ json: weekly })
+    }
+    return route.fulfill({ status: 401 })
+  })
+
+  await page.goto('/app/leaderboard')
+  await expect(page.getByRole('rowheader', { name: 'Мария Иванова' })).toBeVisible()
+  await page.route('**/api/refresh', (route) => route.fulfill({ json: { access_token: 'renewed-token' } }))
+  await page.route('**/api/refresh', (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await page.getByRole('button', { name: 'Неделя' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Не удалось восстановить сессию' })).toBeVisible()
+  await page.getByRole('button', { name: 'Повторить' }).click()
+
+  await expect(page.getByRole('button', { name: 'Неделя' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('rowheader', { name: 'Иван Петров' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('повторный 401 рейтинга не запускает ещё одно обновление токена', async ({ page }) => {
+  const weeklyTokens: (string | undefined)[] = []
+  let refreshRequests = 0
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: daily }))
+  await page.route('**/api/leaderboard/weekly', (route) => {
+    weeklyTokens.push(route.request().headers().authorization)
+    return route.fulfill({ status: 401 })
+  })
+
+  await page.goto('/app/leaderboard')
+  await expect(page.getByRole('rowheader', { name: 'Мария Иванова' })).toBeVisible()
+  await page.route('**/api/refresh', (route) => {
+    refreshRequests++
+    return route.fulfill({ json: { access_token: 'renewed-token' } })
+  })
+  await page.getByRole('button', { name: 'Неделя' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Не удалось загрузить рейтинг.')
+  expect(weeklyTokens).toEqual(['Bearer test-token', 'Bearer renewed-token'])
+  expect(refreshRequests).toBe(1)
+})

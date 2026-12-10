@@ -2,6 +2,8 @@ import { ApiError, requestJSON } from './api'
 
 export const csrfHeaders = { 'X-CSRF-Protection': '1' }
 
+export type ProtectedRequest = (path: `/${string}`, signal: AbortSignal) => Promise<unknown>
+
 let pendingRefresh: Promise<string | null> | undefined
 
 export function readAccessToken(response: unknown): string {
@@ -33,6 +35,8 @@ export function refreshAccessToken(): Promise<string | null> {
 }
 
 export async function logout(): Promise<void> {
+  // Дожидаемся ротации cookie, чтобы завершить уже обновлённую сессию.
+  await pendingRefresh?.catch(() => undefined)
   try {
     await requestJSON('/logout', { method: 'POST', headers: csrfHeaders })
   } catch (error) {

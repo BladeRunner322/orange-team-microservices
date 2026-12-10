@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
 import { logout, refreshAccessToken } from './session'
+import type { ProtectedRequest } from './session'
 import './app.css'
 
 const sections = [
@@ -15,15 +16,35 @@ const sections = [
 ]
 
 type Account = {
-  accessToken: string
   fullName: string | null
+}
+
+type ActiveSession = {
+  accessToken: string
+  refresh?: Promise<void>
+  refreshFailed?: boolean
 }
 
 type Session =
   | { status: 'restoring' | 'anonymous' | 'unavailable' | 'signingOut' | 'logoutFailed' }
   | { status: 'authenticated'; account: Account }
 
-function AppLayout({ account, onLogout }: { account: Account; onLogout: () => void }) {
+function SessionRecoveryError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <>
+      <h1>Не удалось восстановить сессию</h1>
+      <p role="alert">Проверьте соединение и попробуйте ещё раз.</p>
+      <button className="login-submit" type="button" onClick={onRetry}>Повторить</button>
+    </>
+  )
+}
+
+function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
+  account: Account
+  onLogout: () => void
+  recoveryFailed: boolean
+  onRetryRecovery: () => void
+}) {
   const accountName = account.fullName ?? 'Аккаунт'
 
   return (
@@ -62,7 +83,10 @@ function AppLayout({ account, onLogout }: { account: Account; onLogout: () => vo
       </header>
 
       <main className="app-main">
-        <Outlet />
+        {recoveryFailed && <SessionRecoveryError onRetry={onRetryRecovery} />}
+        <div hidden={recoveryFailed}>
+          <Outlet />
+        </div>
       </main>
     </div>
   )
@@ -70,15 +94,86 @@ function AppLayout({ account, onLogout }: { account: Account; onLogout: () => vo
 
 export function App() {
   const [session, setSession] = useState<Session>({ status: 'restoring' })
+  const [recoveryFailed, setRecoveryFailed] = useState(false)
+  const activeSession = useRef<ActiveSession | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const restoring = session.status === 'restoring'
   const account = session.status === 'authenticated' ? session.account : null
-  const accessToken = account?.accessToken
+  const authenticated = account !== null
   const returnTo = location.state?.returnTo
   const afterLogin = typeof returnTo === 'string' && /^\/(?![/\\])/.test(returnTo)
     ? returnTo
     : '/leaderboard'
+
+  const signIn = useCallback((accessToken: string) => {
+    activeSession.current = { accessToken }
+    setRecoveryFailed(false)
+    setSession({ status: 'authenticated', account: { fullName: null } })
+  }, [])
+
+  const recoverSession = useCallback((active: ActiveSession) => {
+    active.refresh ??= refreshAccessToken().then((accessToken) => {
+      if (activeSession.current !== active) {
+        return
+      }
+
+      setRecoveryFailed(false)
+      active.refreshFailed = false
+      if (accessToken) {
+        active.accessToken = accessToken
+      } else {
+        activeSession.current = null
+        setSession({ status: 'anonymous' })
+      }
+    }).catch(() => {
+      if (activeSession.current === active) {
+        active.refreshFailed = true
+        setRecoveryFailed(true)
+      }
+    }).finally(() => {
+      active.refresh = undefined
+    })
+
+    return active.refresh
+  }, [])
+
+  const requestProtectedJSON = useCallback<ProtectedRequest>(async (path, signal) => {
+    const active = activeSession.current
+    if (!active) {
+      throw new Error('No active session')
+    }
+
+    const currentAccessToken = () => {
+      signal.throwIfAborted()
+      if (activeSession.current !== active || active.refreshFailed) {
+        throw new Error('Session unavailable')
+      }
+      return active.accessToken
+    }
+
+    if (active.refresh) {
+      await active.refresh
+    }
+    const accessToken = currentAccessToken()
+
+    try {
+      return await requestJSON(path, { accessToken, signal })
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        throw error
+      }
+    }
+
+    // Поздний 401 может относиться к токену, который уже обновил другой запрос.
+    const latestToken = currentAccessToken()
+    if (active.refresh) {
+      await active.refresh
+    } else if (latestToken === accessToken) {
+      await recoverSession(active)
+    }
+    return requestJSON(path, { accessToken: currentAccessToken(), signal })
+  }, [recoverSession])
 
   useEffect(() => {
     if (!restoring) {
@@ -88,9 +183,11 @@ export function App() {
     let active = true
     refreshAccessToken().then((restoredToken) => {
       if (active) {
-        setSession(restoredToken
-          ? { status: 'authenticated', account: { accessToken: restoredToken, fullName: null } }
-          : { status: 'anonymous' })
+        if (restoredToken) {
+          signIn(restoredToken)
+        } else {
+          setSession({ status: 'anonymous' })
+        }
       }
     }).catch(() => {
       if (active) {
@@ -99,18 +196,15 @@ export function App() {
     })
 
     return () => { active = false }
-  }, [restoring])
+  }, [restoring, signIn])
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!authenticated || recoveryFailed) {
       return
     }
 
     const controller = new AbortController()
-    requestJSON('/account/me', {
-      accessToken,
-      signal: controller.signal,
-    }).then((response) => {
+    requestProtectedJSON('/account/me', controller.signal).then((response) => {
       if (
         controller.signal.aborted || !response || typeof response !== 'object' ||
         !('full_name' in response) || typeof response.full_name !== 'string'
@@ -121,30 +215,27 @@ export function App() {
       const fullName = response.full_name.trim()
       if (fullName) {
         setSession((current) => (
-          current.status === 'authenticated' && current.account.accessToken === accessToken
-            ? { status: 'authenticated', account: { accessToken, fullName } }
+          current.status === 'authenticated'
+            ? { status: 'authenticated', account: { fullName } }
             : current
         ))
       }
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted && error instanceof ApiError && error.status === 401) {
-        setSession((current) => (
-          current.status === 'authenticated' && current.account.accessToken === accessToken
-            ? { status: 'anonymous' }
-            : current
-        ))
-      }
+    }).catch(() => {
       // При недоступности имени в панели остаётся подпись «Аккаунт».
     })
 
     return () => controller.abort()
-  }, [accessToken])
+  }, [authenticated, recoveryFailed, requestProtectedJSON])
 
-  function signIn(accessToken: string) {
-    setSession({ status: 'authenticated', account: { accessToken, fullName: null } })
+  function retryRecovery() {
+    if (activeSession.current) {
+      void recoverSession(activeSession.current)
+    }
   }
 
   async function signOut() {
+    activeSession.current = null
+    setRecoveryFailed(false)
     setSession({ status: 'signingOut' })
     try {
       await logout()
@@ -166,11 +257,7 @@ export function App() {
   if (session.status === 'unavailable') {
     return (
       <main className="app-main">
-        <h1>Не удалось восстановить сессию</h1>
-        <p role="alert">Проверьте соединение и попробуйте ещё раз.</p>
-        <button className="login-submit" type="button" onClick={() => setSession({ status: 'restoring' })}>
-          Повторить
-        </button>
+        <SessionRecoveryError onRetry={() => setSession({ status: 'restoring' })} />
       </main>
     )
   }
@@ -190,9 +277,9 @@ export function App() {
         ? <Navigate to="/leaderboard" replace />
         : <AuthPage key="register" mode="register" />} />
       <Route element={account
-        ? <AppLayout account={account} onLogout={signOut} />
+        ? <AppLayout account={account} onLogout={signOut} recoveryFailed={recoveryFailed} onRetryRecovery={retryRecovery} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
-        <Route path="/leaderboard" element={account && <LeaderboardPage accessToken={account.accessToken} />} />
+        <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<h1>{title}</h1>} />
         ))}

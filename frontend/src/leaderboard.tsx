@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ApiError, requestJSON } from './api'
+import { ApiError } from './api'
+import type { ProtectedRequest } from './session'
 import './leaderboard.css'
 
 const periodLabels = {
@@ -67,7 +68,7 @@ function readLeaderboard(response: unknown): LeaderboardResponse {
   throw new ApiError('response', 'Invalid leaderboard response')
 }
 
-export function LeaderboardPage({ accessToken }: { accessToken: string }) {
+export function LeaderboardPage({ request, suspended }: { request: ProtectedRequest; suspended: boolean }) {
   const [period, setPeriod] = useState<Period>('daily')
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<LeaderboardResult | null>(null)
@@ -75,9 +76,14 @@ export function LeaderboardPage({ accessToken }: { accessToken: string }) {
   const ranking = current?.status === 'ready' ? current.ranking : null
 
   useEffect(() => {
+    if (suspended) {
+      setResult(null)
+      return
+    }
+
     const controller = new AbortController()
 
-    requestJSON(`/leaderboard/${period}`, { accessToken, signal: controller.signal })
+    request(`/leaderboard/${period}`, controller.signal)
       .then(readLeaderboard)
       .then((ranking) => {
         if (!controller.signal.aborted) {
@@ -92,7 +98,7 @@ export function LeaderboardPage({ accessToken }: { accessToken: string }) {
       })
 
     return () => controller.abort()
-  }, [accessToken, period, attempt])
+  }, [request, suspended, period, attempt])
 
   function selectPeriod(nextPeriod: Period) {
     if (nextPeriod !== period) {
