@@ -29,12 +29,17 @@ func (m *mockLeaderboardClient) GetMonthly(_ context.Context) (*leaderboardpb.Ge
 func (m *mockLeaderboardClient) Close() {}
 
 type mockAccountNamesClient struct {
-	calls [][]string
-	names map[string]string
-	err   error
+	calls          [][]string
+	names          map[string]string
+	err            error
+	waitForTimeout bool
 }
 
-func (m *mockAccountNamesClient) GetAccountNames(_ context.Context, userIDs []string) (map[string]string, error) {
+func (m *mockAccountNamesClient) GetAccountNames(ctx context.Context, userIDs []string) (map[string]string, error) {
 	m.calls = append(m.calls, userIDs)
+	if m.waitForTimeout {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	return m.names, m.err
 }

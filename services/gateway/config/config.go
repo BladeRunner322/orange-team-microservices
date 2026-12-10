@@ -33,6 +33,9 @@ type Config struct {
 	LeaderboardGRPCAddr string        `envconfig:"LEADERBOARD_GRPC_ADDR" required:"true"`
 	Timeout             time.Duration `envconfig:"GATEWAY_TIMEOUT" default:"10s"`
 
+	// LeaderboardNamesTimeout ограничивает ожидание имён участников рейтинга.
+	LeaderboardNamesTimeout time.Duration `envconfig:"GATEWAY_LEADERBOARD_NAMES_TIMEOUT" default:"500ms"`
+
 	// RefreshTokenTTL задаёт срок cookie. Значение должно совпадать с TTL в Auth.
 	RefreshTokenTTL time.Duration `envconfig:"REFRESH_TOKEN_TTL" default:"720h"`
 
@@ -130,6 +133,9 @@ func Load() (Config, error) {
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
 		return Config{}, fmt.Errorf("process gateway config: %w", err)
+	}
+	if cfg.LeaderboardNamesTimeout <= 0 {
+		return Config{}, fmt.Errorf("GATEWAY_LEADERBOARD_NAMES_TIMEOUT must be positive")
 	}
 	if cfg.RefreshTokenTTL < time.Second {
 		return Config{}, fmt.Errorf("REFRESH_TOKEN_TTL must be at least one second")

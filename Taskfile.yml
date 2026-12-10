@@ -167,6 +167,7 @@ tasks:
 
   sops:encrypt:
     desc: Зашифровать файлы по TARGET
+    silent: true
     env:
       SOPS_TARGET: '{{.TARGET}}'
     cmds:
@@ -206,6 +207,7 @@ tasks:
 
   sops:decrypt:
     desc: Расшифровать файлы по TARGET
+    silent: true
     env:
       SOPS_TARGET: '{{.TARGET}}'
     cmds:

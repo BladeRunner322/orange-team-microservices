@@ -2625,6 +2625,7 @@ task <service-name>:migrate-create -- create_users_table
 | `WORKOUTS_GRPC_ADDR` | `workouts-service:50055` | Адрес Workouts Service для gRPC-вызовов |
 | `LEADERBOARD_GRPC_ADDR` | `leaderboard-service:50056` | Адрес Leaderboard Service для gRPC-вызовов |
 | `GATEWAY_TIMEOUT` | `10s` | Таймаут исходящих gRPC-запросов Gateway |
+| `GATEWAY_LEADERBOARD_NAMES_TIMEOUT` | `500ms` | Таймаут запроса имён участников рейтинга через `Auth.GetAccountNames`. Значение должно быть положительным |
 | `REFRESH_TOKEN_TTL` | `720h` | Срок жизни refresh cookie, не менее секунды. Используйте тот же срок, что в `services/auth/.env` |
 | `GATEWAY_AUTH_COOKIE_SECURE` | `true` | Атрибут `Secure` для refresh cookie. `false` используется для локального HTTP |
 | `GATEWAY_AUTH_TRUSTED_ORIGINS` | Пустой список | Доверенные origin через запятую, со схемой и портом при необходимости, без пути и завершающего слеша |

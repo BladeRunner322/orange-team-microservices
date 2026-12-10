@@ -3,6 +3,7 @@ package leaderboard
 import (
 	"context"
 	"net/http"
+	"time"
 
 	leaderboardpb "github.com/BladeRunner322/orange-team-microservices/internal/gen/api/leaderboard"
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/application/ports"
@@ -15,24 +16,25 @@ type accountNamesClient interface {
 }
 
 // GetDailyHandler возвращает дневной рейтинг.
-func GetDailyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient) http.HandlerFunc {
-	return getLeaderboardHandler(leaderboardClient.GetDaily, authClient)
+func GetDailyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient, namesTimeout time.Duration) http.HandlerFunc {
+	return getLeaderboardHandler(leaderboardClient.GetDaily, authClient, namesTimeout)
 }
 
 // GetWeeklyHandler возвращает недельный рейтинг.
-func GetWeeklyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient) http.HandlerFunc {
-	return getLeaderboardHandler(leaderboardClient.GetWeekly, authClient)
+func GetWeeklyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient, namesTimeout time.Duration) http.HandlerFunc {
+	return getLeaderboardHandler(leaderboardClient.GetWeekly, authClient, namesTimeout)
 }
 
 // GetMonthlyHandler возвращает месячный рейтинг.
-func GetMonthlyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient) http.HandlerFunc {
-	return getLeaderboardHandler(leaderboardClient.GetMonthly, authClient)
+func GetMonthlyHandler(leaderboardClient ports.LeaderboardClientInterface, authClient accountNamesClient, namesTimeout time.Duration) http.HandlerFunc {
+	return getLeaderboardHandler(leaderboardClient.GetMonthly, authClient, namesTimeout)
 }
 
 // getLeaderboardHandler получает рейтинг выбранного периода и записывает HTTP-ответ.
 func getLeaderboardHandler(
 	getLeaderboard func(context.Context) (*leaderboardpb.GetLeaderboardResponse, error),
 	authClient accountNamesClient,
+	namesTimeout time.Duration,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -50,7 +52,9 @@ func getLeaderboardHandler(
 				userIDs = append(userIDs, entry.UserID)
 			}
 
-			names, err := authClient.GetAccountNames(ctx, userIDs)
+			namesCtx, cancel := context.WithTimeout(ctx, namesTimeout)
+			names, err := authClient.GetAccountNames(namesCtx, userIDs)
+			cancel()
 			if err == nil {
 				for i := range dto.Entries {
 					dto.Entries[i].FullName = names[dto.Entries[i].UserID]

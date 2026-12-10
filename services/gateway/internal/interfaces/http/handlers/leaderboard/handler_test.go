@@ -1,6 +1,7 @@
 package leaderboard
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func TestLeaderboardHandlers(t *testing.T) {
 
 	tests := []struct {
 		path      string
-		handler   func(ports.LeaderboardClientInterface, accountNamesClient) http.HandlerFunc
+		handler   func(ports.LeaderboardClientInterface, accountNamesClient, time.Duration) http.HandlerFunc
 		periodEnd time.Time
 	}{
 		{"/leaderboard/daily", GetDailyHandler, periodStart.AddDate(0, 0, 1)},
@@ -40,7 +41,7 @@ func TestLeaderboardHandlers(t *testing.T) {
 
 			t.Run("готовый пустой рейтинг", func(t *testing.T) {
 				rr := httptest.NewRecorder()
-				tt.handler(mock, nil).ServeHTTP(rr, req)
+				tt.handler(mock, nil, time.Second).ServeHTTP(rr, req)
 
 				require.Equal(t, http.StatusOK, rr.Code)
 				var resp LeaderboardResponse
@@ -55,7 +56,7 @@ func TestLeaderboardHandlers(t *testing.T) {
 				mock := &mockLeaderboardClient{
 					err: status.Error(codes.Unavailable, "leaderboard is temporarily unavailable"),
 				}
-				tt.handler(mock, nil).ServeHTTP(rr, req)
+				tt.handler(mock, nil, time.Second).ServeHTTP(rr, req)
 
 				assert.Equal(t, http.StatusServiceUnavailable, rr.Code)
 				assert.Contains(t, rr.Body.String(), "leaderboard is temporarily unavailable")
@@ -107,7 +108,7 @@ func TestDailyLeaderboardAccountNames(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/leaderboard/daily", nil)
 			rr := httptest.NewRecorder()
 
-			GetDailyHandler(leaderboardClient, authClient).ServeHTTP(rr, req)
+			GetDailyHandler(leaderboardClient, authClient, time.Second).ServeHTTP(rr, req)
 
 			require.Equal(t, http.StatusOK, rr.Code)
 			assert.Equal(t, [][]string{{firstID, secondID}}, authClient.calls)
@@ -120,4 +121,27 @@ func TestDailyLeaderboardAccountNames(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("рейтинг доступен при таймауте запроса имён", func(t *testing.T) {
+		authClient := &mockAccountNamesClient{waitForTimeout: true}
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/leaderboard/daily", nil)
+		rr := httptest.NewRecorder()
+
+		GetDailyHandler(leaderboardClient, authClient, 10*time.Millisecond).ServeHTTP(rr, req)
+
+		require.NoError(t, ctx.Err())
+		require.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, [][]string{{firstID, secondID}}, authClient.calls)
+		assert.NotContains(t, rr.Body.String(), `"full_name"`)
+
+		var resp LeaderboardResponse
+		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
+		assert.Equal(t, []LeaderboardEntry{
+			{Rank: 1, UserID: firstID, Score: 1011},
+			{Rank: 2, UserID: secondID, Score: 698},
+		}, resp.Entries)
+	})
 }
