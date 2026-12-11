@@ -83,10 +83,11 @@ export function AuthPage(props: AuthPageProps) {
 
   return (
     <main className="login">
-      <div className="login-panel">
+      <section className="login-panel" aria-labelledby="auth-title">
         <Brand />
         <div className="login-content">
-          <h1>{isRegister ? 'Регистрация' : 'Вход в приложение'}</h1>
+          <h1 id="auth-title">{isRegister ? 'Регистрация' : 'Вход в приложение'}</h1>
+          {!isRegister && <p className="login-intro">Ваши тренировки, привычки и место в рейтинге.</p>}
           {!isRegister && registered && !errorMessage && (
             <p className="login-feedback" role="status">Аккаунт создан. Войдите с указанными почтой и паролем.</p>
           )}
@@ -149,7 +150,7 @@ export function AuthPage(props: AuthPageProps) {
             )}
           </div>
         </div>
-      </div>
+      </section>
 
       <div className="login-visual">
         <p>Тренировки,<br /> привычки и<br /> рейтинг</p>

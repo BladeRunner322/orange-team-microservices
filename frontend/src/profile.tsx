@@ -3,6 +3,7 @@ import { ApiError } from './api'
 import { readProfileData, sexLabels } from './profile-data'
 import type { ProfileData } from './profile-data'
 import { ProfileEditor } from './profile-editor'
+import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import './profile.css'
 
@@ -75,7 +76,7 @@ export function ProfilePage({ request, suspended }: { request: ProtectedRequest;
 
   return (
     <div className="profile">
-      <h1>Профиль</h1>
+      <SectionHeader title="Профиль" description="Данные аккаунта и очки за завершённые тренировки" />
       {!result && <p className="profile-card" role="status">Загружаем профиль…</p>}
       {result?.status === 'ready' && (
         <ProfileDetails profile={result.profile} request={request} onSaved={updateProfile} />

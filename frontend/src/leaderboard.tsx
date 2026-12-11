@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api'
+import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import './leaderboard.css'
 
@@ -74,6 +75,7 @@ export function LeaderboardPage({ request, suspended }: { request: ProtectedRequ
   const [result, setResult] = useState<LeaderboardResult | null>(null)
   const current = result?.period === period ? result : null
   const ranking = current?.status === 'ready' ? current.ranking : null
+  const entries = ranking?.entries.map((entry) => ({ ...entry, name: entry.full_name?.trim() || 'Участник' })) ?? []
 
   useEffect(() => {
     if (suspended) {
@@ -114,10 +116,7 @@ export function LeaderboardPage({ request, suspended }: { request: ProtectedRequ
 
   return (
     <div className="ranking">
-      <header className="ranking-hero">
-        <h1>Рейтинг</h1>
-        <p>Очки за завершённые тренировки</p>
-      </header>
+      <SectionHeader title="Рейтинг" description="Очки за завершённые тренировки" />
 
       <section className="ranking-content" aria-labelledby="ranking-title">
         <div className="ranking-toolbar">
@@ -151,41 +150,53 @@ export function LeaderboardPage({ request, suspended }: { request: ProtectedRequ
         )}
         {ranking && (
           <>
-            {ranking.entries.length === 0 ? (
-              <p className="ranking-note" role="status">За этот период пока нет участников.</p>
-            ) : (
-              <table className="ranking-table" aria-labelledby="ranking-title">
-                <thead>
-                  <tr>
-                    <th scope="col">Место</th>
-                    <th scope="col">Участник</th>
-                    <th scope="col">Очки</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ranking.entries.map(({ rank, user_id, full_name, score }) => {
-                    const participantName = full_name?.trim() || 'Участник'
-
-                    return (
+            {entries.length > 0 && (
+              <div className="ranking-podium">
+                {entries.slice(0, 3).map(({ rank, user_id, name, score }) => (
+                  <article className="ranking-leader" key={user_id}>
+                    <span className="ranking-leader-place">{rank}-е место</span>
+                    <span className="ranking-avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+                    <div className="ranking-leader-person">
+                      <strong>{name}</strong>
+                      <span className="ranking-points">{formatScore.format(score)}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            <div className="ranking-box">
+              {entries.length === 0 ? (
+                <p className="ranking-note" role="status">За этот период пока нет участников.</p>
+              ) : (
+                <table className="ranking-table" aria-labelledby="ranking-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Место</th>
+                      <th scope="col">Участник</th>
+                      <th scope="col">Очки</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map(({ rank, user_id, name, score }) => (
                       <tr key={user_id}>
                         <td><span className="ranking-place">{rank}</span></td>
                         <th scope="row">
                           <span className="ranking-participant">
-                            <span className="ranking-avatar" aria-hidden="true">{Array.from(participantName)[0]}</span>
-                            <span>{participantName}</span>
+                            <span className="ranking-avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+                            <span>{name}</span>
                           </span>
                         </th>
-                        <td>{formatScore.format(score)}</td>
+                        <td className="ranking-points">{formatScore.format(score)}</td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-            <p className="ranking-note">
-              Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
-              {' UTC'}
-            </p>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="ranking-note ranking-updated">
+                Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
+                {' UTC'}
+              </p>
+            </div>
           </>
         )}
       </section>

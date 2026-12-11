@@ -1,34 +1,27 @@
 .profile {
   display: grid;
-  gap: clamp(1.1rem, 3vw, 2rem);
-}
-
-.profile h1 {
-  margin: 0;
-  font-size: clamp(2.6rem, 6vw, 4.5rem);
-  line-height: 1;
-  letter-spacing: -0.07em;
+  gap: 1.5rem;
 }
 
 .profile-overview {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: clamp(1rem, 2vw, 1.6rem);
+  gap: 1rem;
   align-items: start;
 }
 
 .profile-card {
   margin: 0;
   border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  padding: clamp(1.1rem, 3vw, 1.85rem);
-  background: #fffdfa;
+  border-radius: 0.81rem;
+  padding: clamp(1rem, 2.4vw, 1.69rem);
+  background: var(--surface);
 }
 
 .profile-card h2 {
   margin: 0;
-  font-size: 1.4rem;
-  letter-spacing: -0.045em;
+  font-size: 1.35rem;
+  letter-spacing: -0.035em;
 }
 
 .profile-details-header {
@@ -36,22 +29,24 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
+  gap: 0.5rem;
 }
 
 .profile-completion {
   margin: 0;
-  border-radius: 0.5rem;
-  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--accent-line);
+  border-radius: 0.38rem;
+  padding: 0.25rem 0.5rem;
   color: var(--accent-ink);
-  background: #ffede2;
-  font-size: 0.83rem;
+  background: var(--accent-soft);
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .profile-completion[data-complete='true'] {
-  color: #355641;
-  background: #e7f0e5;
+  border-color: #41664d;
+  color: #b4edc1;
+  background: #233429;
 }
 
 .profile-fields {
@@ -63,9 +58,9 @@
 
 .profile-fields div {
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  padding: 0.7rem 0.85rem;
-  background: #f8f6f0;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: var(--sidebar);
 }
 
 .profile-fields dt,
@@ -78,6 +73,7 @@
 .profile-fields dd {
   margin: 0.3rem 0 0;
   font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .profile-missing {
@@ -89,28 +85,14 @@
 }
 
 .profile-score {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 11rem;
-  border-color: #25221f;
-  color: #fff8ec;
-  background: #25221f;
-}
-
-.profile-score::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 40%;
-  background: repeating-radial-gradient(circle at 100% 100%, transparent 0 14px, #ff8d603d 14px 16px, transparent 16px 25px);
-  mask-image: linear-gradient(90deg, transparent, black);
-  content: '';
+  border-color: var(--accent-line);
+  background: linear-gradient(130deg, #30221e, #5a3226);
 }
 
 .profile-score-value {
-  margin: 0.85rem 0 0;
-  color: #ffd1a8;
-  font-size: clamp(2.65rem, 5vw, 4.4rem);
+  margin: 0.625rem 0 0.31rem;
+  color: #ffc1ab;
+  font-size: clamp(2.4rem, 5vw, 4rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -120,7 +102,7 @@
 
 .profile-score-unavailable {
   margin: 0.85rem 0 0;
-  color: #ddd1c0;
+  color: #f0cfc4;
 }
 
 .profile-error {
@@ -140,13 +122,13 @@
   border-radius: 0.5rem;
   padding: 0.44rem 0.75rem;
   color: inherit;
-  background: #f8f6f0;
+  background: var(--surface-muted);
   font-weight: 750;
   cursor: pointer;
 }
 
 .profile-button:hover:not(:disabled) {
-  background: #f0ede6;
+  background: var(--surface-hover);
 }
 
 .profile-button:disabled {
@@ -155,13 +137,13 @@
 }
 
 .profile-save {
-  border-color: #25221f;
-  color: #fff8ec;
-  background: #25221f;
+  border-color: transparent;
+  color: var(--accent-button-ink);
+  background: var(--accent);
 }
 
 .profile-save:hover:not(:disabled) {
-  background: #443a32;
+  background: var(--accent-strong);
 }
 
 .profile-actions {
@@ -174,7 +156,7 @@
 
 .profile-actions p {
   margin: 0;
-  color: #355641;
+  color: var(--accent-ink);
   font-size: 0.9rem;
 }
 
@@ -217,11 +199,11 @@
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
-  border: 1px solid #d5cfc4;
+  border: 1px solid var(--control-line);
   border-radius: 0.55rem;
   padding: 0.5rem 0.65rem;
-  color: #24231f;
-  background: #fffdfa;
+  color: var(--ink);
+  background: #141619;
   font: 1rem system-ui, sans-serif;
 }
 
@@ -281,8 +263,8 @@
 }
 
 .profile-date-field button:hover:not(:disabled) {
-  color: #24231f;
-  background: #f0ede6;
+  color: var(--ink);
+  background: var(--surface-hover);
 }
 
 .profile-date-field button:focus-visible {
@@ -303,13 +285,13 @@
   border: 1px solid var(--line);
   border-radius: 1.25rem;
   padding: 1rem;
-  color: #24231f;
-  background: #fffdfa;
-  box-shadow: 0 1rem 2.5rem #25221f29;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1rem 2.5rem #0008;
 }
 
 .profile-calendar::backdrop {
-  background: #25221f73;
+  background: #0009;
 }
 
 .profile-calendar-header {
@@ -322,8 +304,8 @@
 }
 
 .profile-calendar .rdp-root {
-  --rdp-accent-color: var(--accent-ink);
-  --rdp-accent-background-color: #ffede2;
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
   --rdp-day-width: clamp(2rem, calc((100vw - 4rem) / 7), 2.75rem);
   --rdp-day-height: var(--rdp-day-width);
   --rdp-day_button-width: var(--rdp-day-width);
@@ -337,12 +319,12 @@
 .profile-calendar .rdp-dropdown_root {
   border-radius: 0.55rem;
   padding: 0.4rem 0.6rem;
-  background: #f8f6f0;
+  background: var(--surface-muted);
   cursor: pointer;
 }
 
 .profile-calendar .rdp-dropdown:focus-visible ~ .rdp-caption_label {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -353,17 +335,19 @@
 
 .profile-save-error {
   margin: 0.85rem 0 0;
-  color: var(--accent-ink);
+  color: var(--error-ink);
   font-size: 0.9rem;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 950px) {
   .profile-overview {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .profile-score {
-    min-height: 0;
+@media (max-width: 380px) {
+  .profile-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

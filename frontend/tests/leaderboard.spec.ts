@@ -37,6 +37,9 @@ test('дневной рейтинг показывает место, имя, о�
   await page.goto('/app/leaderboard')
 
   await expect(page.getByRole('button', { name: 'День' })).toHaveAttribute('aria-pressed', 'true')
+  const leader = page.getByRole('article').filter({ hasText: 'Мария Иванова' })
+  await expect(leader.getByText('1-е место')).toBeVisible()
+  await expect(leader.getByText(new Intl.NumberFormat('ru-RU').format(1011))).toBeVisible()
   const table = page.getByRole('table', { name: 'Таблица лидеров' })
   const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Мария Иванова' }) })
   await expect(row.getByRole('rowheader')).toHaveAccessibleName('Мария Иванова')
