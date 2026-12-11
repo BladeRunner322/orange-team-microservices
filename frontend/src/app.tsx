@@ -4,6 +4,7 @@ import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
+import { ProfilePage } from './profile'
 import { logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import './app.css'
@@ -12,7 +13,6 @@ const sections = [
   { path: '/workouts', title: 'Тренировки' },
   { path: '/habits', title: 'Привычки' },
   { path: '/exercises', title: 'Упражнения' },
-  { path: '/profile', title: 'Профиль' },
 ]
 
 type Account = {
@@ -59,6 +59,7 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
                 <NavLink to={path}>{title}</NavLink>
               </li>
             ))}
+            <li><NavLink to="/profile">Профиль</NavLink></li>
           </ul>
         </nav>
         <div className="app-account">
@@ -280,6 +281,7 @@ export function App() {
         ? <AppLayout account={account} onLogout={signOut} recoveryFailed={recoveryFailed} onRetryRecovery={retryRecovery} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/profile" element={<ProfilePage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<h1>{title}</h1>} />
         ))}

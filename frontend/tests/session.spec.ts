@@ -50,6 +50,19 @@ async function mockGateway(page: Page) {
       }
       await route.fulfill({ json: { full_name: fullName } })
       return
+    } else if (pathname === '/api/users/me') {
+      if (!accessToken || request.headers().authorization !== `Bearer ${accessToken}`) {
+        await route.fulfill({ status: 401, json: { error: 'invalid or expired token' } })
+        return
+      }
+      await route.fulfill({ json: {
+        user_id: '9ab37424-ce64-4904-a5fb-7c63fb166c4e',
+        profile_completed: false,
+        created_at: '2026-12-10T09:00:00Z',
+        workout_score: 0,
+        workout_score_available: true,
+      } })
+      return
     } else if (pathname !== '/api/login' || !postWithCSRF) {
       await route.fulfill({ status: 404, json: { error: 'unexpected request' } })
       return
@@ -86,11 +99,13 @@ test('вход и перезагрузка сохраняют доступ к з
 
   await expect(page).toHaveURL(/\/app\/profile$/)
   await expect(page.getByText(fullName, { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Очки за тренировки' }).getByText('0', { exact: true })).toBeVisible()
   expect(gateway.refreshRequests()).toBe(1)
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Профиль' })).toBeVisible()
   await expect(page.getByText(fullName, { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Очки за тренировки' }).getByText('0', { exact: true })).toBeVisible()
   expect(gateway.refreshRequests()).toBe(2)
   expect(gateway.accountRequests()).toBe(2)
 })
