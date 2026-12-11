@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { readProfileData, sexLabels } from './profile-data'
 import type { ProfileData } from './profile-data'
+import { ProfileDelete } from './profile-delete'
 import { ProfileEditor } from './profile-editor'
 import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
@@ -38,6 +39,8 @@ function readProfile(response: unknown): Profile {
 export function ProfilePage({ request, suspended }: { request: ProtectedRequest; suspended: boolean }) {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<ProfileResult | null>(null)
+  const [deletionNotice, setDeletionNotice] = useState('')
+  const deletionStatus = useRef<HTMLParagraphElement>(null)
   const loaded = result?.status === 'ready'
 
   useEffect(() => {
@@ -63,23 +66,44 @@ export function ProfilePage({ request, suspended }: { request: ProtectedRequest;
     return () => controller.abort()
   }, [request, suspended, attempt, loaded])
 
+  useEffect(() => {
+    if (deletionNotice && !suspended) {
+      deletionStatus.current?.focus()
+    }
+  }, [deletionNotice, suspended])
+
   function retry() {
     setResult(null)
     setAttempt((previous) => previous + 1)
   }
 
   function updateProfile(data: ProfileData) {
+    setDeletionNotice('')
     setResult((current) => current?.status === 'ready'
       ? { status: 'ready', profile: { ...current.profile, ...data } }
       : current)
   }
 
+  function reloadAfterDeletion(message: string) {
+    setDeletionNotice(message)
+    retry()
+  }
+
   return (
     <div className="profile">
       <SectionHeader title="Профиль" description="Данные аккаунта и очки за завершённые тренировки" />
+      {deletionNotice && (
+        <p className="profile-card" ref={deletionStatus} role="status" tabIndex={-1}>{deletionNotice}</p>
+      )}
       {!result && <p className="profile-card" role="status">Загружаем профиль…</p>}
       {result?.status === 'ready' && (
-        <ProfileDetails profile={result.profile} request={request} onSaved={updateProfile} />
+        <ProfileDetails
+          profile={result.profile}
+          request={request}
+          suspended={suspended}
+          onSaved={updateProfile}
+          onDeleted={reloadAfterDeletion}
+        />
       )}
       {(result?.status === 'error' || result?.status === 'unavailable') && (
         <div className="profile-card profile-error">
@@ -93,10 +117,12 @@ export function ProfilePage({ request, suspended }: { request: ProtectedRequest;
   )
 }
 
-function ProfileDetails({ profile, request, onSaved }: {
+function ProfileDetails({ profile, request, suspended, onSaved, onDeleted }: {
   profile: Profile
   request: ProtectedRequest
+  suspended: boolean
   onSaved: (data: ProfileData) => void
+  onDeleted: (message: string) => void
 }) {
   const [mode, setMode] = useState<'view' | 'editing' | 'saved'>('view')
   const editButton = useRef<HTMLButtonElement>(null)
@@ -168,6 +194,8 @@ function ProfileDetails({ profile, request, onSaved }: {
           <p className="profile-score-unavailable" role="status">Очки временно недоступны</p>
         )}
       </section>
+
+      {mode !== 'editing' && <ProfileDelete request={request} suspended={suspended} onDeleted={onDeleted} />}
     </div>
   )
 }

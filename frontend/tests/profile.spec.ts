@@ -354,3 +354,177 @@ test('после временного сбоя восстановления се
   await expect(page.getByText('180 см', { exact: true })).toBeVisible()
   expect(patches).toEqual([{ height_cm: 180 }, { height_cm: 180 }])
 })
+
+test('на телефоне удаление требует подтверждения и загружает пустой профиль с очками', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 })
+  let deleteRequests = 0
+  let readsAfterDeletion = 0
+  await page.route('**/api/users/me', (route) => {
+    const request = route.request()
+    expect(request.headers().authorization).toBe('Bearer test-token')
+    if (request.method() === 'GET') {
+      if (deleteRequests > 0) {
+        readsAfterDeletion++
+        return route.fulfill({ json: { ...emptyProfile, workout_score: completedProfile.workout_score } })
+      }
+      return route.fulfill({ json: completedProfile })
+    }
+    expect(request.method()).toBe('DELETE')
+    expect(request.postData()).toBeNull()
+    deleteRequests++
+    return route.fulfill({ status: 204 })
+  })
+
+  await page.goto('/app/profile')
+  const openDialog = page.getByRole('button', { name: 'Удалить профиль' })
+  const dialog = page.getByRole('dialog', { name: 'Удалить профиль?' })
+  const cancel = dialog.getByRole('button', { name: 'Отмена' })
+  await expect(openDialog).toBeVisible()
+  await expect(openDialog).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)')
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 402, height: 874 }]) {
+    await page.setViewportSize(viewport)
+    const trigger = await openDialog.boundingBox()
+    for (const name of ['Личные данные', 'Очки за тренировки']) {
+      const card = await page.getByRole('region', { name }).boundingBox()
+      expect(trigger!.y).toBeGreaterThan(card!.y + card!.height)
+    }
+
+    await openDialog.click()
+    const dialogBox = await dialog.boundingBox()
+    expect(dialogBox!.x + dialogBox!.width / 2).toBeCloseTo(viewport.width / 2, 0)
+    expect(dialogBox!.y + dialogBox!.height / 2).toBeCloseTo(viewport.height / 2, 0)
+    await expect(cancel).toBeFocused()
+    await cancel.click()
+    await expect(dialog).toBeHidden()
+    await expect(openDialog).toBeFocused()
+  }
+  await expect(page.getByText('Профиль заполнен', { exact: true })).toBeVisible()
+  expect(deleteRequests).toBe(0)
+
+  await openDialog.click()
+  await dialog.getByRole('button', { name: 'Удалить профиль', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Профиль удалён.' })).toBeVisible()
+  await expect(page.getByText('Профиль не заполнен')).toBeVisible()
+  await expect(page.getByText('Нет данных', { exact: true })).toHaveCount(4)
+  const score = page.getByRole('region', { name: 'Очки за тренировки' })
+  await expect(score.getByText(new Intl.NumberFormat('ru-RU').format(1248), { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible()
+  expect(deleteRequests).toBe(1)
+  expect(readsAfterDeletion).toBe(1)
+})
+
+test('неудачное удаление можно повторить, а сбой последующей загрузки повторяет только GET', async ({ page }) => {
+  let deleteRequests = 0
+  let readsAfterDeletion = 0
+  await page.route('**/api/users/me', (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      if (deleteRequests < 2) {
+        return route.fulfill({ json: completedProfile })
+      }
+      readsAfterDeletion++
+      return readsAfterDeletion === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: emptyProfile })
+    }
+    expect(request.method()).toBe('DELETE')
+    deleteRequests++
+    return route.fulfill({ status: deleteRequests === 1 ? 503 : 204 })
+  })
+
+  await page.goto('/app/profile')
+  await page.getByRole('button', { name: 'Удалить профиль' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Удалить профиль?' })
+  const confirm = dialog.getByRole('button', { name: 'Удалить профиль', exact: true })
+  await confirm.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Не удалось удалить профиль. Попробуйте ещё раз.')
+  expect(readsAfterDeletion).toBe(0)
+
+  await confirm.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Профиль удалён.' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('Профиль временно недоступен.')
+  await page.getByRole('button', { name: 'Повторить' }).click()
+  await expect(page.getByText('Профиль не заполнен')).toBeVisible()
+  expect(deleteRequests).toBe(2)
+  expect(readsAfterDeletion).toBe(2)
+})
+
+test('при 401 удаление повторяется с новым access token', async ({ page }) => {
+  const tokens: (string | undefined)[] = []
+  let refreshRequests = 0
+  let deleted = false
+  await page.route('**/api/refresh', (route) => {
+    refreshRequests++
+    return route.fulfill({ json: { access_token: refreshRequests === 1 ? 'test-token' : 'renewed-token' } })
+  })
+  await page.route('**/api/users/me', (route) => {
+    const request = route.request()
+    const token = request.headers().authorization
+    if (request.method() === 'GET') {
+      if (deleted) {
+        expect(token).toBe('Bearer renewed-token')
+      }
+      return route.fulfill({ json: deleted ? emptyProfile : completedProfile })
+    }
+    expect(request.method()).toBe('DELETE')
+    tokens.push(token)
+    deleted = token === 'Bearer renewed-token'
+    return route.fulfill({ status: deleted ? 204 : 401 })
+  })
+
+  await page.goto('/app/profile')
+  await page.getByRole('button', { name: 'Удалить профиль' }).click()
+  await page.getByRole('dialog', { name: 'Удалить профиль?' }).getByRole('button', { name: 'Удалить профиль' }).click()
+  await expect(page.getByText('Профиль не заполнен')).toBeVisible()
+  expect(tokens).toEqual(['Bearer test-token', 'Bearer renewed-token'])
+  expect(refreshRequests).toBe(2)
+})
+
+test('если профиль уже удалён, ответ 404 обновляет экран', async ({ page }) => {
+  let deleteRequested = false
+  await page.route('**/api/users/me', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: deleteRequested ? emptyProfile : completedProfile })
+    }
+    expect(route.request().method()).toBe('DELETE')
+    deleteRequested = true
+    return route.fulfill({ status: 404, json: { error: 'profile not found' } })
+  })
+
+  await page.goto('/app/profile')
+  await page.getByRole('button', { name: 'Удалить профиль' }).click()
+  await page.getByRole('dialog', { name: 'Удалить профиль?' }).getByRole('button', { name: 'Удалить профиль' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Профиль уже удалён.' })).toBeVisible()
+  await expect(page.getByText('Профиль не заполнен')).toBeVisible()
+})
+
+test('сбой восстановления сессии закрывает диалог и требует нового подтверждения', async ({ page }) => {
+  let deleteRequests = 0
+  await page.route('**/api/users/me', (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      return route.fulfill({ json: deleteRequests === 2 ? emptyProfile : completedProfile })
+    }
+    expect(request.method()).toBe('DELETE')
+    deleteRequests++
+    return route.fulfill({ status: request.headers().authorization === 'Bearer renewed-token' ? 204 : 401 })
+  })
+
+  await page.goto('/app/profile')
+  const openDialog = page.getByRole('button', { name: 'Удалить профиль' })
+  const dialog = page.getByRole('dialog', { name: 'Удалить профиль?' })
+  const confirm = dialog.getByRole('button', { name: 'Удалить профиль', exact: true })
+  await openDialog.click()
+  await page.route('**/api/refresh', (route) => route.fulfill({ json: { access_token: 'renewed-token' } }))
+  await page.route('**/api/refresh', (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await confirm.click()
+
+  await expect(page.getByRole('heading', { name: 'Не удалось восстановить сессию' })).toBeVisible()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Повторить' }).click()
+  await expect(page.getByText('Профиль заполнен', { exact: true })).toBeVisible()
+  expect(deleteRequests).toBe(1)
+
+  await openDialog.click()
+  await confirm.click()
+  await expect(page.getByText('Профиль не заполнен')).toBeVisible()
+  expect(deleteRequests).toBe(2)
+})
