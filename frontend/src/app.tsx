@@ -1,19 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { LeaderboardPage } from './leaderboard'
+import { ProfilePage } from './profile'
+import { SectionHeader } from './section-header'
 import { logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import './app.css'
 
 const sections = [
-  { path: '/workouts', title: 'Тренировки' },
-  { path: '/habits', title: 'Привычки' },
-  { path: '/exercises', title: 'Упражнения' },
-  { path: '/profile', title: 'Профиль' },
+  { path: '/workouts', title: 'Тренировки', icon: '▥' },
+  { path: '/habits', title: 'Привычки', icon: '✓' },
+  { path: '/exercises', title: 'Упражнения', icon: '▤' },
 ]
+
+const navigation = [
+  { path: '/leaderboard', title: 'Рейтинг', icon: '♜' },
+  ...sections,
+  { path: '/profile', title: 'Профиль', icon: '◎' },
+]
+
+const mobileLayout = window.matchMedia('(max-width: 650px)')
+
+function subscribeToMobileLayout(onChange: () => void) {
+  mobileLayout.addEventListener('change', onChange)
+  return () => mobileLayout.removeEventListener('change', onChange)
+}
+
+function usesMobileLayout() {
+  return mobileLayout.matches
+}
 
 type Account = {
   fullName: string | null
@@ -46,6 +64,8 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
   onRetryRecovery: () => void
 }) {
   const accountName = account.fullName ?? 'Аккаунт'
+  const isMobile = useSyncExternalStore(subscribeToMobileLayout, usesMobileLayout)
+  const accountBlock = <AppAccount name={accountName} onLogout={onLogout} />
 
   return (
     <div className="app-shell">
@@ -53,33 +73,17 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
         <Brand to="/leaderboard" />
         <nav aria-label="Основная навигация">
           <ul className="app-nav">
-            <li><NavLink to="/leaderboard">Рейтинг</NavLink></li>
-            {sections.map(({ path, title }) => (
+            {navigation.map(({ path, title, icon }) => (
               <li key={path}>
-                <NavLink to={path}>{title}</NavLink>
+                <NavLink to={path}>
+                  <span className="app-nav-icon" aria-hidden="true">{icon}</span>
+                  {title}
+                </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <div className="app-account">
-          <span className="app-account-avatar" aria-hidden="true">
-            {Array.from(accountName)[0]?.toLocaleUpperCase()}
-          </span>
-          <span className="app-account-name" title={accountName}>{accountName}</span>
-          <button
-            className="app-account-logout"
-            type="button"
-            aria-label="Выйти из аккаунта"
-            onClick={onLogout}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1v-1" />
-              <path d="M9 12h12m-4-4 4 4-4 4" />
-            </svg>
-            <span className="app-account-logout-tooltip" aria-hidden="true">Выйти из аккаунта</span>
-          </button>
-        </div>
+        {!isMobile && accountBlock}
       </header>
 
       <main className="app-main">
@@ -88,6 +92,28 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
           <Outlet />
         </div>
       </main>
+      {isMobile && <footer className="app-footer">{accountBlock}</footer>}
+    </div>
+  )
+}
+
+function AppAccount({ name, onLogout }: { name: string; onLogout: () => void }) {
+  return (
+    <div className="app-account">
+      <div className="app-account-identity">
+        <span className="app-account-avatar" aria-hidden="true">
+          {Array.from(name)[0]?.toLocaleUpperCase()}
+        </span>
+        <span className="app-account-name" title={name}>{name}</span>
+      </div>
+      <button className="app-account-logout" type="button" onClick={onLogout}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a1 1 0 0 0 1-1v-1" />
+          <path d="M9 12h12m-4-4 4 4-4 4" />
+        </svg>
+        Выйти из аккаунта
+      </button>
     </div>
   )
 }
@@ -138,7 +164,7 @@ export function App() {
     return active.refresh
   }, [])
 
-  const requestProtectedJSON = useCallback<ProtectedRequest>(async (path, signal) => {
+  const requestProtectedJSON = useCallback<ProtectedRequest>(async (path, signal, options) => {
     const active = activeSession.current
     if (!active) {
       throw new Error('No active session')
@@ -156,9 +182,10 @@ export function App() {
       await active.refresh
     }
     const accessToken = currentAccessToken()
+    const init = { ...options, signal }
 
     try {
-      return await requestJSON(path, { accessToken, signal })
+      return await requestJSON(path, { ...init, accessToken })
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         throw error
@@ -172,7 +199,7 @@ export function App() {
     } else if (latestToken === accessToken) {
       await recoverSession(active)
     }
-    return requestJSON(path, { accessToken: currentAccessToken(), signal })
+    return requestJSON(path, { ...init, accessToken: currentAccessToken() })
   }, [recoverSession])
 
   useEffect(() => {
@@ -280,8 +307,9 @@ export function App() {
         ? <AppLayout account={account} onLogout={signOut} recoveryFailed={recoveryFailed} onRetryRecovery={retryRecovery} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/profile" element={<ProfilePage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         {sections.map(({ path, title }) => (
-          <Route key={path} path={path} element={<h1>{title}</h1>} />
+          <Route key={path} path={path} element={<SectionHeader title={title} />} />
         ))}
         <Route
           path="*"

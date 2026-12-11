@@ -2,7 +2,11 @@ import { ApiError, requestJSON } from './api'
 
 export const csrfHeaders = { 'X-CSRF-Protection': '1' }
 
-export type ProtectedRequest = (path: `/${string}`, signal: AbortSignal) => Promise<unknown>
+export type ProtectedRequest = (
+  path: `/${string}`,
+  signal: AbortSignal,
+  options?: { method: string; json?: unknown },
+) => Promise<unknown>
 
 let pendingRefresh: Promise<string | null> | undefined
 
