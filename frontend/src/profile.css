@@ -134,19 +134,227 @@
   margin: 0;
 }
 
-.profile-error button {
-  min-height: 2.4rem;
+.profile-button {
+  min-height: 2.5rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  padding: 0.4rem 0.85rem;
+  padding: 0.44rem 0.75rem;
   color: inherit;
   background: #f8f6f0;
-  font-weight: 650;
+  font-weight: 750;
   cursor: pointer;
 }
 
-.profile-error button:hover {
+.profile-button:hover:not(:disabled) {
   background: #f0ede6;
+}
+
+.profile-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.profile-save {
+  border-color: #25221f;
+  color: #fff8ec;
+  background: #25221f;
+}
+
+.profile-save:hover:not(:disabled) {
+  background: #443a32;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+
+.profile-actions p {
+  margin: 0;
+  color: #355641;
+  font-size: 0.9rem;
+}
+
+.profile-editor .profile-actions button[type='button']:focus-visible {
+  outline-color: var(--muted);
+}
+
+.profile-editor {
+  container-type: inline-size;
+}
+
+.profile-editor fieldset {
+  min-width: 0;
+  margin: 1.1rem 0 0;
+  border: 0;
+  padding: 0;
+}
+
+.profile-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.profile-input {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.35rem;
+}
+
+.profile-input label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.profile-input > :is(input, select),
+.profile-date-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid #d5cfc4;
+  border-radius: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  color: #24231f;
+  background: #fffdfa;
+  font: 1rem system-ui, sans-serif;
+}
+
+.profile-date-field input::placeholder {
+  color: var(--muted);
+}
+
+.profile-input > select {
+  appearance: none;
+  padding-right: 1.875rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.profile-input > :is(input, select):focus-visible,
+.profile-date-field:has(input:focus-visible) {
+  border-color: var(--muted);
+}
+
+.profile-input > :is(input, select):focus-visible,
+.profile-date-field input:focus-visible {
+  outline: none;
+}
+
+.profile-date-field {
+  display: flex;
+  align-items: center;
+  padding: 0 0.15rem 0 0.65rem;
+}
+
+.profile-date-field input {
+  min-width: 0;
+  min-height: 2.65rem;
+  flex: 1;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.profile-date-field button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 0.4rem;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.profile-date-field button:hover:not(:disabled) {
+  color: #24231f;
+  background: #f0ede6;
+}
+
+.profile-date-field button:focus-visible {
+  outline-color: var(--muted);
+}
+
+.profile-calendar-icon {
+  width: 1.05rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-top-width: 4px;
+  border-radius: 0.2rem;
+}
+
+.profile-calendar {
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: 1rem;
+  color: #24231f;
+  background: #fffdfa;
+  box-shadow: 0 1rem 2.5rem #25221f29;
+}
+
+.profile-calendar::backdrop {
+  background: #25221f73;
+}
+
+.profile-calendar-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.profile-calendar .rdp-root {
+  --rdp-accent-color: var(--accent-ink);
+  --rdp-accent-background-color: #ffede2;
+  --rdp-day-width: clamp(2rem, calc((100vw - 4rem) / 7), 2.75rem);
+  --rdp-day-height: var(--rdp-day-width);
+  --rdp-day_button-width: var(--rdp-day-width);
+  --rdp-day_button-height: var(--rdp-day-height);
+}
+
+.profile-calendar .rdp-months {
+  justify-content: center;
+}
+
+.profile-calendar .rdp-dropdown_root {
+  border-radius: 0.55rem;
+  padding: 0.4rem 0.6rem;
+  background: #f8f6f0;
+  cursor: pointer;
+}
+
+.profile-calendar .rdp-dropdown:focus-visible ~ .rdp-caption_label {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.profile-calendar .rdp-day_button:hover:not(:disabled),
+.profile-calendar .rdp-selected .rdp-day_button {
+  background: var(--rdp-accent-background-color);
+}
+
+.profile-save-error {
+  margin: 0.85rem 0 0;
+  color: var(--accent-ink);
+  font-size: 0.9rem;
 }
 
 @media (max-width: 860px) {
@@ -156,5 +364,11 @@
 
   .profile-score {
     min-height: 0;
+  }
+}
+
+@container (max-width: 22rem) {
+  .profile-inputs {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

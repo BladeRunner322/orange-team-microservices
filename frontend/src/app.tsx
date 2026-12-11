@@ -139,7 +139,7 @@ export function App() {
     return active.refresh
   }, [])
 
-  const requestProtectedJSON = useCallback<ProtectedRequest>(async (path, signal) => {
+  const requestProtectedJSON = useCallback<ProtectedRequest>(async (path, signal, options) => {
     const active = activeSession.current
     if (!active) {
       throw new Error('No active session')
@@ -157,9 +157,10 @@ export function App() {
       await active.refresh
     }
     const accessToken = currentAccessToken()
+    const init = { ...options, signal }
 
     try {
-      return await requestJSON(path, { accessToken, signal })
+      return await requestJSON(path, { ...init, accessToken })
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         throw error
@@ -173,7 +174,7 @@ export function App() {
     } else if (latestToken === accessToken) {
       await recoverSession(active)
     }
-    return requestJSON(path, { accessToken: currentAccessToken(), signal })
+    return requestJSON(path, { ...init, accessToken: currentAccessToken() })
   }, [recoverSession])
 
   useEffect(() => {
