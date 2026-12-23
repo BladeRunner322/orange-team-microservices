@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from './api'
-import { habitPath, readHabit, readHabits } from './habit-data'
+import { habitMutationError, habitPath, readHabit, readHabits } from './habit-data'
 import type { Habit } from './habit-data'
 import { HabitDelete } from './habit-delete'
 import { HabitEditor } from './habit-editor'
@@ -19,6 +19,11 @@ type LoadResult =
   | { status: 'detail'; habit: Habit }
   | { status: 'error'; message: string; retryable: boolean }
 
+type CompletionPhase = 'saving' | 'refreshing'
+type CompletionUpdate =
+  | { status: 'pending'; phase: CompletionPhase }
+  | { status: 'error'; phase: CompletionPhase; message: string }
+
 export function HabitsPage(props: HabitsProps) {
   const { habitId } = useParams()
 
@@ -29,12 +34,16 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<LoadResult | null>(null)
   const [editing, setEditing] = useState(false)
+  const [completion, setCompletion] = useState<CompletionUpdate | null>(null)
+  const pendingCompletion = useRef<AbortController | null>(null)
   const editorButton = useRef<HTMLButtonElement>(null)
   const wasEditing = useRef(false)
   const navigate = useNavigate()
   const habit = result?.status === 'detail' ? result.habit : undefined
   const loaded = result?.status === 'list' || result?.status === 'detail'
   const canManage = loaded && !habit?.is_deleted
+  const updatingCompletion = completion?.status === 'pending'
+  const needsCompletionRefresh = completion?.phase === 'refreshing'
 
   useEffect(() => {
     if (suspended || loaded) return
@@ -61,17 +70,55 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
     wasEditing.current = editing
   }, [editing])
 
+  useEffect(() => () => pendingCompletion.current?.abort(), [])
+
   function retry() {
     setResult(null)
     setAttempt((previous) => previous + 1)
   }
 
   function onSaved(saved: Habit) {
-    if (habitId) {
+    if (habit) {
       setEditing(false)
-      setResult({ status: 'detail', habit: saved })
+      setCompletion(null)
+      // PATCH обновляет данные привычки и возвращает флаг выполнения без расчёта.
+      setResult({ status: 'detail', habit: { ...saved, completed_today: habit.completed_today } })
     } else {
       navigate(habitPath(saved.id))
+    }
+  }
+
+  async function updateCompletion(method?: 'POST' | 'DELETE') {
+    if (!habit || habit.is_deleted || suspended || pendingCompletion.current) return
+
+    const controller = new AbortController()
+    pendingCompletion.current = controller
+    const path = habitPath(habit.id)
+    let phase: CompletionPhase = method ? 'saving' : 'refreshing'
+    setCompletion({ status: 'pending', phase })
+
+    try {
+      if (method) {
+        await request(`${path}/complete`, controller.signal, { method })
+        controller.signal.throwIfAborted()
+        phase = 'refreshing'
+        setCompletion({ status: 'pending', phase })
+      }
+
+      const response = await request(path, controller.signal)
+      if (!controller.signal.aborted) {
+        setResult({ status: 'detail', habit: readHabit(response) })
+        setCompletion(null)
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const message = phase === 'refreshing'
+          ? 'Не удалось обновить статус выполнения.'
+          : habitMutationError(error, 'Не удалось изменить отметку. Попробуйте ещё раз.')
+        setCompletion({ status: 'error', phase, message })
+      }
+    } finally {
+      pendingCompletion.current = null
     }
   }
 
@@ -98,10 +145,11 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
         <HabitEditor habit={habit} request={request} onCancel={() => setEditing(false)} onSaved={onSaved} />
       ) : (
         <div className="habit-actions habit-toolbar">
-          <button ref={editorButton} className="habit-button habit-primary" type="button" onClick={() => setEditing(true)}>
+          <button ref={editorButton} className="habit-button habit-primary" type="button"
+            onClick={() => setEditing(true)} disabled={updatingCompletion || needsCompletionRefresh}>
             {habit ? 'Редактировать' : 'Создать привычку'}
           </button>
-          {habit && <HabitDelete habit={habit} request={request} suspended={suspended}
+          {habit && <HabitDelete habit={habit} request={request} suspended={suspended} disabled={updatingCompletion}
             onDeleted={() => navigate('/habits', { replace: true })} />}
         </div>
       ))}
@@ -109,6 +157,28 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
       {habit && !editing && (
         <>
           {habit.is_deleted && <p className="habit-panel habit-message" role="status">Привычка удалена.</p>}
+          {!habit.is_deleted && (
+            <section className="habit-panel habit-completion" aria-labelledby="habit-completion-title">
+              <h2 id="habit-completion-title">Сегодня (UTC)</h2>
+              <p className="habit-completion-status" role="status">
+                {habit.completed_today ? 'Выполнено' : 'Не выполнено'}
+              </p>
+              {completion?.status === 'error' && <p className="habit-error" role="alert">{completion.message}</p>}
+              <div className="habit-actions">
+                {needsCompletionRefresh ? (
+                  <button className="habit-button" type="button" disabled={updatingCompletion}
+                    onClick={() => void updateCompletion()}>
+                    {updatingCompletion ? 'Обновляем статус…' : 'Повторить загрузку'}
+                  </button>
+                ) : (
+                  <button className="habit-button" type="button" disabled={updatingCompletion}
+                    onClick={() => void updateCompletion(habit.completed_today ? 'DELETE' : 'POST')}>
+                    {habit.completed_today ? 'Отменить отметку' : 'Отметить выполнение'}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
           <section className="habit-panel habit-description" aria-labelledby="habit-description-title">
             <h2 id="habit-description-title">Описание</h2>
             <p>{habit.description || 'Описание не добавлено.'}</p>
@@ -138,10 +208,14 @@ function HabitList({ habits }: { habits: Habit[] }) {
     <ul className="habit-list" aria-label="Список привычек">
       {habits.map((habit) => (
         <li key={habit.id}>
-          <Link className="habit-panel habit-preview" to={habitPath(habit.id)} aria-labelledby={`habit-${habit.id}`}>
+          <Link className="habit-panel habit-preview" to={habitPath(habit.id)} aria-labelledby={`habit-${habit.id}`}
+            aria-describedby={`habit-status-${habit.id}`}>
             <h2 id={`habit-${habit.id}`}>{habit.name}</h2>
             <span className="habit-arrow" aria-hidden="true">→</span>
             {habit.description && <p>{habit.description}</p>}
+            <span className="habit-preview-status" id={`habit-status-${habit.id}`}>
+              {habit.completed_today ? 'Сегодня выполнено' : 'Сегодня не выполнено'}
+            </span>
           </Link>
         </li>
       ))}

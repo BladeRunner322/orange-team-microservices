@@ -3,10 +3,11 @@ import { habitMutationError, habitPath } from './habit-data'
 import type { Habit } from './habit-data'
 import type { ProtectedRequest } from './session'
 
-export function HabitDelete({ habit, request, suspended, onDeleted }: {
+export function HabitDelete({ habit, request, suspended, disabled, onDeleted }: {
   habit: Habit
   request: ProtectedRequest
   suspended: boolean
+  disabled: boolean
   onDeleted: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -50,7 +51,8 @@ export function HabitDelete({ habit, request, suspended, onDeleted }: {
 
   return (
     <>
-      <button className="habit-button habit-danger" type="button" aria-haspopup="dialog" onClick={openDialog}>
+      <button className="habit-button habit-danger" type="button" aria-haspopup="dialog"
+        onClick={openDialog} disabled={disabled}>
         Удалить привычку
       </button>
       <dialog ref={dialog} className="habit-panel habit-dialog" aria-labelledby="habit-delete-title"

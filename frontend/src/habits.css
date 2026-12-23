@@ -55,6 +55,12 @@
   line-height: 1.5;
 }
 
+.habit-preview-status {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .habit-arrow,
 .habit-back span {
   color: var(--accent-ink);
@@ -115,8 +121,14 @@
 }
 
 .habit-editor,
-.habit-description {
+.habit-description,
+.habit-completion {
   width: min(100%, 42rem);
+}
+
+.habit-completion-status {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
 }
 
 .habit-editor fieldset,

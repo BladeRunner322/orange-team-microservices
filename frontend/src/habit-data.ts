@@ -8,6 +8,7 @@ export type HabitFields = {
 export type Habit = HabitFields & {
   id: string
   is_deleted: boolean
+  completed_today: boolean
 }
 
 export function habitPath(id: string): `/habits/${string}` {
@@ -20,9 +21,16 @@ export function readHabit(value: unknown): Habit {
     'id' in value && typeof value.id === 'string' && value.id !== '' &&
     'name' in value && typeof value.name === 'string' &&
     'description' in value && typeof value.description === 'string' &&
-    'is_deleted' in value && typeof value.is_deleted === 'boolean'
+    'is_deleted' in value && typeof value.is_deleted === 'boolean' &&
+    'completed_today' in value && typeof value.completed_today === 'boolean'
   ) {
-    return { id: value.id, name: value.name, description: value.description, is_deleted: value.is_deleted }
+    return {
+      id: value.id,
+      name: value.name,
+      description: value.description,
+      is_deleted: value.is_deleted,
+      completed_today: value.completed_today,
+    }
   }
   throw new ApiError('response', 'Invalid habit response')
 }

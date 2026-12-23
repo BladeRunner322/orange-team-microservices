@@ -126,4 +126,120 @@ test('после ошибки загрузки можно повторить з�
   await expect(page.getByRole('status')).toHaveText('Привычка удалена.')
   await expect(page.getByRole('button', { name: 'Редактировать' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Удалить привычку' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Отметить выполнение' })).toHaveCount(0)
+})
+
+test('отметка и её отмена показывают статус из Gateway после повторного чтения', async ({ page }) => {
+  let completed = false
+  let description = habit.description
+  let pauseNextRead = false
+  const calls: string[] = []
+  let releasePost!: () => void
+  let releaseRead!: () => void
+  const postReply = new Promise<void>((resolve) => { releasePost = resolve })
+  const readReply = new Promise<void>((resolve) => { releaseRead = resolve })
+
+  await page.route('**/api/habits', (route) => route.fulfill({ json: [{ ...habit, description, completed_today: completed }] }))
+  await page.route(habitAPI, async (route) => {
+    const request = route.request()
+    if (request.method() === 'PATCH') {
+      expect(request.postDataJSON()).toEqual({ description: '' })
+      description = ''
+      return route.fulfill({ json: { ...habit, description, completed_today: false } })
+    }
+
+    expect(request.method()).toBe('GET')
+    if (pauseNextRead) {
+      pauseNextRead = false
+      calls.push('GET')
+      await readReply
+    }
+    await route.fulfill({ json: { ...habit, description, completed_today: completed } })
+  })
+  await page.route(`${habitAPI}/complete`, async (route) => {
+    const request = route.request()
+    expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
+    expect(request.postData()).toBeNull()
+    calls.push(request.method())
+    if (request.method() === 'POST') {
+      await postReply
+      pauseNextRead = true
+    } else {
+      expect(request.method()).toBe('DELETE')
+    }
+    completed = request.method() === 'POST'
+    await route.fulfill({ status: 204 })
+  })
+
+  await page.goto(listURL)
+  const card = page.getByRole('link', { name: habit.name })
+  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено')
+  await card.click()
+  const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const status = completion.getByRole('status')
+  const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
+  await expect(status).toHaveText('Не выполнено')
+  await mark.click()
+  await expect(mark).toBeDisabled()
+  await expect.poll(() => calls).toEqual(['POST'])
+  await expect(status).toHaveText('Не выполнено')
+
+  releasePost()
+  await expect.poll(() => calls).toEqual(['POST', 'GET'])
+  await expect(status).toHaveText('Не выполнено')
+  releaseRead()
+  await expect(status).toHaveText('Выполнено')
+
+  await page.getByRole('button', { name: 'Редактировать' }).click()
+  const editor = page.getByRole('form', { name: 'Редактировать привычку' })
+  await editor.getByLabel('Описание').clear()
+  await editor.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.getByText('Описание не добавлено.')).toBeVisible()
+  await expect(status).toHaveText('Выполнено')
+
+  const back = page.getByRole('link', { name: 'К списку привычек' })
+  await back.click()
+  await expect(card).toHaveAccessibleDescription('Сегодня выполнено')
+  await card.click()
+  await completion.getByRole('button', { name: 'Отменить отметку' }).click()
+  await expect(status).toHaveText('Не выполнено')
+  await expect(mark).toBeEnabled()
+  expect(calls).toEqual(['POST', 'GET', 'DELETE'])
+  await back.click()
+  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено')
+})
+
+test('ошибка обновления карточки после отметки позволяет повторить только чтение', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  let writes = 0
+  let readAvailable = false
+  await page.route(habitAPI, (route) => {
+    if (writes < 2) return route.fulfill({ json: habit })
+    if (!readAvailable) return route.fulfill({ status: 503 })
+    return route.fulfill({ json: { ...habit, completed_today: true } })
+  })
+  await page.route(`${habitAPI}/complete`, (route) => {
+    expect(route.request().method()).toBe('POST')
+    writes++
+    return route.fulfill({ status: writes === 1 ? 503 : 204 })
+  })
+
+  await page.goto(detailURL)
+  const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
+  const status = completion.getByRole('status')
+  const error = completion.getByRole('alert')
+  await mark.click()
+  await expect(error).toHaveText('Сервис привычек временно недоступен. Попробуйте ещё раз.')
+  await expect(status).toHaveText('Не выполнено')
+  await mark.click()
+  await expect(error).toHaveText('Не удалось обновить статус выполнения.')
+  await expect(mark).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+  readAvailable = true
+  await completion.getByRole('button', { name: 'Повторить загрузку' }).click()
+  await expect(status).toHaveText('Выполнено')
+  await expect(error).toHaveCount(0)
+  expect(writes).toBe(2)
 })
