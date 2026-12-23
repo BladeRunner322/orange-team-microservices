@@ -235,7 +235,8 @@
 }
 
 .workout-exercises,
-.workout-exercise-list {
+.workout-exercise-list,
+.workout-lifecycle {
   display: grid;
   gap: 0.75rem;
 }

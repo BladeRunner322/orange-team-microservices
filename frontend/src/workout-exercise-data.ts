@@ -24,6 +24,8 @@ export type WorkoutExercise = {
   | { type: 'duration'; weight: null; sets: null; reps: null; duration: number }
 )
 
+export type WorkoutExercisesResult = { data: WorkoutExercise[] } | { error: string } | null
+
 export function workoutExercisesPath(id: string): `/workouts/${string}/exercises` {
   return `${workoutPath(id)}/exercises`
 }

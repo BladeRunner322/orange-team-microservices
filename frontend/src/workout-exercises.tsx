@@ -5,40 +5,31 @@ import type { ProtectedRequest } from './session'
 import type { Workout } from './workout-data'
 import { WorkoutExerciseDialog } from './workout-exercise-dialog'
 import type { ExerciseAction } from './workout-exercise-dialog'
-import { fieldsByType, parameterFields, readWorkoutExercises, workoutExerciseError, workoutExercisesPath } from './workout-exercise-data'
-import type { WorkoutExercise } from './workout-exercise-data'
+import { fieldsByType, parameterFields } from './workout-exercise-data'
+import type { WorkoutExercise, WorkoutExercisesResult } from './workout-exercise-data'
 
 type LoadResult<T> = { data: T } | { error: string } | null
 
-export function WorkoutExercises({ workout, request, suspended, disabled, onChanged }: {
+export function WorkoutExercises({
+  workout, result, request, suspended, disabled, completionError, onRetry, onCompletion, onChanged,
+}: {
   workout: Workout
+  result: WorkoutExercisesResult
   request: ProtectedRequest
   suspended: boolean
   disabled: boolean
-  onChanged: () => void
+  completionError?: string
+  onRetry: () => void
+  onCompletion: (entry: WorkoutExercise) => void
+  onChanged: (id: string, saved: WorkoutExercise | null) => void
 }) {
-  const [result, setResult] = useState<LoadResult<WorkoutExercise[]>>(null)
-  const [attempt, setAttempt] = useState(0)
   const [catalog, setCatalog] = useState<LoadResult<Exercise[]>>(null)
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [unlisted, setUnlisted] = useState<Map<string, Exercise | null>>(() => new Map())
   const [action, setAction] = useState<ExerciseAction | null>(null)
   const entries = result && 'data' in result ? result.data : null
   const catalogEntries = catalog && 'data' in catalog ? catalog.data : null
-  const path = workoutExercisesPath(workout.id)
   const canModify = workout.status === 'planned' || workout.status === 'in_progress'
-
-  useEffect(() => {
-    if (suspended || entries) return
-
-    const controller = new AbortController()
-    request(path, controller.signal).then((response) => {
-      if (!controller.signal.aborted) setResult({ data: readWorkoutExercises(response) })
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setResult({ error: workoutExerciseError(error, 'Не удалось загрузить упражнения тренировки.') })
-    })
-    return () => controller.abort()
-  }, [attempt, entries, path, request, suspended])
 
   useEffect(() => {
     if (suspended || catalogEntries) return
@@ -81,20 +72,6 @@ export function WorkoutExercises({ workout, request, suspended, disabled, onChan
     setCatalogAttempt((previous) => previous + 1)
   }
 
-  function onExerciseChanged(change: ExerciseAction, saved: WorkoutExercise | null) {
-    setResult((current) => {
-      if (!current || !('data' in current)) return current
-      if (change.kind === 'delete') return { data: current.data.filter((entry) => entry.id !== change.entry.id) }
-      if (!saved) return current
-      return {
-        data: change.kind === 'add'
-          ? [...current.data, saved]
-          : current.data.map((entry) => entry.id === saved.id ? saved : entry),
-      }
-    })
-    onChanged()
-  }
-
   return (
     <section className="workout-exercises" aria-labelledby="workout-exercises-title">
       <div className="workout-toolbar">
@@ -110,12 +87,10 @@ export function WorkoutExercises({ workout, request, suspended, disabled, onChan
       {result && 'error' in result && (
         <div className="workout-panel workout-message">
           <p className="workout-error" role="alert">{result.error}</p>
-          <button className="workout-button" type="button" onClick={() => {
-            setResult(null)
-            setAttempt((previous) => previous + 1)
-          }}>Повторить</button>
+          <button className="workout-button" type="button" onClick={onRetry}>Повторить</button>
         </div>
       )}
+      {completionError && <p className="workout-error" role="alert">{completionError}</p>}
       {entries?.length === 0 && <p className="workout-panel workout-message" role="status">В тренировке пока нет упражнений.</p>}
       {entries && entries.length > 0 && (
         <ul className="workout-exercise-list" aria-label="Список упражнений тренировки">
@@ -137,6 +112,12 @@ export function WorkoutExercises({ workout, request, suspended, disabled, onChan
                 </dl>
                 {canModify && (
                   <div className="workout-actions">
+                    {(workout.status === 'in_progress' || entry.completed) && (
+                      <button className="workout-button" type="button" disabled={disabled || suspended}
+                        onClick={() => onCompletion(entry)}>
+                        {entry.completed ? 'Снять отметку' : 'Отметить выполнение'}
+                      </button>
+                    )}
                     <button className="workout-button" type="button" aria-haspopup="dialog" disabled={disabled || suspended}
                       onClick={() => setAction({ kind: 'edit', entry, name })}>Изменить</button>
                     <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" disabled={disabled || suspended}
@@ -148,10 +129,13 @@ export function WorkoutExercises({ workout, request, suspended, disabled, onChan
           })}
         </ul>
       )}
-      {action && (
+      {canModify && action && (
         <WorkoutExerciseDialog workoutId={workout.id} action={action} catalog={catalogEntries} catalogError={catalog && 'error' in catalog ? catalog.error : null}
           request={request} suspended={suspended} onRetryCatalog={retryCatalog} onClose={() => setAction(null)}
-          onChanged={(saved) => onExerciseChanged(action, saved)} />
+          onChanged={(saved) => {
+            if (saved) onChanged(saved.id, saved)
+            else if (action.kind === 'delete') onChanged(action.entry.id, null)
+          }} />
       )}
     </section>
   )
