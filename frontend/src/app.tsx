@@ -7,9 +7,9 @@ import { ExercisesPage } from './exercises'
 import { HabitsPage } from './habits'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
-import { SectionHeader } from './section-header'
 import { hasAdminRole, logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
+import { WorkoutsPage } from './workouts'
 import './app.css'
 
 const navigation = [
@@ -315,7 +315,7 @@ export function App() {
           <ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} isAdmin={account?.isAdmin ?? false} />
         } />
         <Route path="/habits/:habitId?" element={<HabitsPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
-        <Route path="/workouts" element={<SectionHeader title="Тренировки" />} />
+        <Route path="/workouts/:workoutId?" element={<WorkoutsPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         <Route
           path="*"
           element={
