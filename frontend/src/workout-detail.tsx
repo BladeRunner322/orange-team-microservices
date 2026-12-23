@@ -5,6 +5,7 @@ import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import { formatWorkoutDate, formatWorkoutScore, readWorkout, workoutMutationError, workoutPath, workoutStatusLabels } from './workout-data'
 import type { Workout } from './workout-data'
+import { WorkoutExercises } from './workout-exercises'
 
 export function WorkoutBackLink() {
   return <Link className="workout-link" to="/workouts"><span aria-hidden="true">←</span> К списку тренировок</Link>
@@ -17,13 +18,31 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
   onSaved: (workout: Workout) => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [refresh, setRefresh] = useState<'idle' | 'pending' | 'error'>('idle')
   const editorButton = useRef<HTMLButtonElement>(null)
   const wasEditing = useRef(false)
+  const refreshing = refresh === 'pending'
 
   useEffect(() => {
     if (!editing && wasEditing.current) editorButton.current?.focus()
     wasEditing.current = editing
   }, [editing])
+
+  useEffect(() => {
+    if (!refreshing || suspended) return
+
+    const controller = new AbortController()
+    request(workoutPath(workout.id), controller.signal).then((response) => {
+      if (!controller.signal.aborted) {
+        onSaved(readWorkout(response))
+        setRefresh('idle')
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setRefresh('error')
+    })
+
+    return () => controller.abort()
+  }, [onSaved, refreshing, request, suspended, workout.id])
 
   const date = formatWorkoutDate.format(new Date(workout.created_at))
   return (
@@ -32,9 +51,9 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
         <WorkoutBackLink />
         {!workout.is_deleted && !editing && (
           <div className="workout-actions">
-            <button ref={editorButton} className="workout-button workout-primary" type="button" disabled={suspended}
+            <button ref={editorButton} className="workout-button workout-primary" type="button" disabled={suspended || refreshing}
               onClick={() => setEditing(true)}>Редактировать</button>
-            <WorkoutDelete workout={workout} request={request} suspended={suspended} />
+            <WorkoutDelete workout={workout} request={request} suspended={suspended} disabled={refreshing} />
           </div>
         )}
       </div>
@@ -45,6 +64,7 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           onCancel={() => setEditing(false)}
           onSaved={(saved) => {
             onSaved(saved)
+            setRefresh('idle')
             setEditing(false)
           }} />
       )}
@@ -59,9 +79,22 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
         </div>
         <div className="workout-panel">
           <dt>Очки за тренировку</dt>
-          <dd>{formatWorkoutScore.format(workout.workout_score)}</dd>
+          <dd aria-live="polite">
+            {refresh === 'idle' ? formatWorkoutScore.format(workout.workout_score) : refreshing ? 'Обновляем…' : 'Недоступны'}
+          </dd>
         </div>
       </dl>
+      {refresh === 'error' && (
+        <div className="workout-panel workout-message">
+          <p className="workout-error" role="alert">Не удалось обновить очки за тренировку.</p>
+          <button className="workout-button" type="button" disabled={suspended || editing}
+            onClick={() => setRefresh('pending')}>Повторить загрузку очков</button>
+        </div>
+      )}
+      {!workout.is_deleted && (
+        <WorkoutExercises workout={workout} request={request} suspended={suspended} disabled={editing || refreshing}
+          onChanged={() => setRefresh('pending')} />
+      )}
     </div>
   )
 }
@@ -134,10 +167,11 @@ function WorkoutEditor({ workout, request, suspended, onCancel, onSaved }: {
   )
 }
 
-function WorkoutDelete({ workout, request, suspended }: {
+function WorkoutDelete({ workout, request, suspended, disabled }: {
   workout: Workout
   request: ProtectedRequest
   suspended: boolean
+  disabled: boolean
 }) {
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -177,7 +211,7 @@ function WorkoutDelete({ workout, request, suspended }: {
 
   return (
     <>
-      <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" disabled={suspended}
+      <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" disabled={suspended || disabled}
         onClick={() => {
           setErrorMessage('')
           dialog.current?.showModal()

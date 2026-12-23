@@ -184,7 +184,7 @@
   color: var(--muted);
 }
 
-.workout-editor select {
+.workout-editor :is(select, input) {
   width: min(100%, 14rem);
   min-height: 2.75rem;
   border: 1px solid var(--control-line);
@@ -193,6 +193,25 @@
   color: var(--ink);
   background: var(--canvas);
   font: inherit;
+}
+
+.workout-editor .workout-exercise-select {
+  width: 100%;
+}
+
+.workout-parameter-fields {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workout-parameter-fields input {
+  width: 100%;
+  min-width: 0;
 }
 
 .workout-dialog {
@@ -213,6 +232,71 @@
 .workout-dialog > p:not([role='alert']) {
   color: var(--muted);
   line-height: 1.5;
+}
+
+.workout-exercises,
+.workout-exercise-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.workout-exercises h2,
+.workout-exercise h3,
+.workout-exercise-note,
+.workout-exercise-status {
+  margin: 0;
+}
+
+.workout-exercises h2 {
+  font-size: 1.25rem;
+}
+
+.workout-exercise-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workout-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.workout-exercise .workout-actions {
+  margin-top: auto;
+}
+
+.workout-exercise h3 {
+  font-size: 1.05rem;
+}
+
+.workout-exercise-note,
+.workout-exercise-status,
+.workout-exercise-values dt {
+  color: var(--muted);
+}
+
+.workout-exercise-status[data-completed='true'] {
+  color: #a7d986;
+}
+
+.workout-exercise-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.workout-exercise-values dt {
+  font-size: 0.875rem;
+}
+
+.workout-exercise-values dd {
+  margin: 0.2rem 0 0;
+  font-weight: 650;
 }
 
 @media (max-width: 650px) {

@@ -29,6 +29,8 @@ const detailAPI = `${listAPI}/${workout.id}`
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/refresh', (route) => route.fulfill({ json: { access_token: accessToken } }))
   await page.route('**/api/account/me', (route) => route.fulfill({ json: { full_name: 'Тестовый аккаунт' } }))
+  await page.route('**/api/exercises', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/workouts/*/exercises', (route) => route.fulfill({ json: [] }))
 })
 
 test('создание без тела, открытие из списка, установка и сброс интенсивности', async ({ page }) => {
