@@ -174,6 +174,7 @@ test('выход удаляет cookie и закрывает доступ к з�
 test('на телефоне блок аккаунта находится после содержимого всех разделов', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 })
   await mockGateway(page)
+  await page.route('**/api/habits', (route) => route.fulfill({ json: [] }))
   await page.goto('/app/login')
   await signIn(page)
 
