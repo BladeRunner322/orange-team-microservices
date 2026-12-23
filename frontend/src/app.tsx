@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigat
 import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
+import { ExercisesPage } from './exercises'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
 import { SectionHeader } from './section-header'
@@ -13,12 +14,12 @@ import './app.css'
 const sections = [
   { path: '/workouts', title: 'Тренировки', icon: '▥' },
   { path: '/habits', title: 'Привычки', icon: '✓' },
-  { path: '/exercises', title: 'Упражнения', icon: '▤' },
 ]
 
 const navigation = [
   { path: '/leaderboard', title: 'Рейтинг', icon: '♜' },
   ...sections,
+  { path: '/exercises', title: 'Упражнения', icon: '▤' },
   { path: '/profile', title: 'Профиль', icon: '◎' },
 ]
 
@@ -308,6 +309,7 @@ export function App() {
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         <Route path="/profile" element={<ProfilePage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/exercises/:exerciseId?" element={<ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<SectionHeader title={title} />} />
         ))}

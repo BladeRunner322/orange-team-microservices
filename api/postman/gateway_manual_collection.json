@@ -1,0 +1,705 @@
+{
+  "info": {
+    "name": "Solo Leveling — Gateway HTTP API",
+    "description": "Коллекция для ручной работы с локальным Gateway. Отправляйте запросы по одному через Send. Укажите email и password в Variables, затем выполните «Войти». Postman сохраняет refresh cookie в cookie jar, а коллекция сохраняет access token. Примеры тел можно менять в Body. Для работы с существующей записью вставьте её id из ответа GET в соответствующую переменную. Запросы DELETE меняют данные.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{gatewayAccessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "gatewayAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "catalogExerciseId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "habitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "workoutId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "workoutEntryId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Сессия",
+      "item": [
+        {
+          "name": "Зарегистрироваться",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"full_name\": \"Тестовый пользователь\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Войти",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set(\"gatewayAccessToken\", pm.response.json().access_token);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"gatewayAccessToken\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Для управления каталогом войдите под локальным аккаунтом с ролью admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Обновить токен",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set(\"gatewayAccessToken\", pm.response.json().access_token);",
+                  "} else if (pm.response.code === 401) {",
+                  "  pm.collectionVariables.unset(\"gatewayAccessToken\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/refresh",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Отправляет refresh cookie из cookie jar."
+          }
+        },
+        {
+          "name": "Выйти",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 401) {",
+                  "  pm.collectionVariables.unset(\"gatewayAccessToken\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/logout",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Получить имя аккаунта",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/account/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Упражнения",
+      "item": [
+        {
+          "name": "Получить каталог",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/exercises",
+            "description": "Скопируйте поле id нужной записи в catalogExerciseId для просмотра, изменения или удаления."
+          }
+        },
+        {
+          "name": "Получить упражнение",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/exercises/{{catalogExerciseId}}"
+          }
+        },
+        {
+          "name": "Создать упражнение",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"catalogExerciseId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/exercises",
+            "description": "Требует роль admin. Тип упражнения — weight или duration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Жим лёжа\",\n  \"description\": \"Опустите штангу к груди и выжмите её вверх.\",\n  \"difficulty\": 5,\n  \"type\": \"weight\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Изменить упражнение",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/exercises/{{catalogExerciseId}}",
+            "description": "Требует роль admin. Передавайте нужные поля из name, description и difficulty.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Жим лёжа\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Удалить упражнение",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/exercises/{{catalogExerciseId}}",
+            "description": "Требует роль admin. Укажите id конкретной записи в catalogExerciseId. Успешный ответ 204 убирает упражнение из активного каталога."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Профиль",
+      "item": [
+        {
+          "name": "Получить профиль",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me"
+          }
+        },
+        {
+          "name": "Изменить профиль",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/users/me",
+            "description": "Передавайте изменяемые поля. Для сброса поля используйте null.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sex\": \"male\",\n  \"weight_kg\": 80.5,\n  \"birth_date\": \"1990-05-15\",\n  \"height_cm\": 180\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Удалить профиль",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/users/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Привычки",
+      "item": [
+        {
+          "name": "Получить список привычек",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/habits"
+          }
+        },
+        {
+          "name": "Получить привычку",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/habits/{{habitId}}"
+          }
+        },
+        {
+          "name": "Создать привычку",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"habitId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/habits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Пить воду\",\n  \"description\": \"Выпивать стакан воды утром.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Изменить привычку",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/habits/{{habitId}}",
+            "description": "Передавайте нужные поля из name и description.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Выпить стакан воды\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Отметить выполнение",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/habits/{{habitId}}/complete",
+            "description": "Без тела ставит отметку за сегодня. Для конкретного дня отправьте JSON с полем date в формате YYYY-MM-DD."
+          }
+        },
+        {
+          "name": "Снять отметку",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/habits/{{habitId}}/complete",
+            "description": "Без тела снимает отметку за сегодня. Для конкретного дня отправьте JSON с полем date в формате YYYY-MM-DD."
+          }
+        },
+        {
+          "name": "Получить историю выполнений",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/habits/{{habitId}}/completions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "habits",
+                "{{habitId}}",
+                "completions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Начало периода в формате YYYY-MM-DD."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Конец периода в формате YYYY-MM-DD."
+                }
+              ]
+            },
+            "description": "Чтобы задать период, включите необязательные параметры from и to на вкладке Params."
+          }
+        },
+        {
+          "name": "Удалить привычку",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/habits/{{habitId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Тренировки",
+      "item": [
+        {
+          "name": "Получить список тренировок",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/workouts"
+          }
+        },
+        {
+          "name": "Получить тренировку",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/workouts/{{workoutId}}"
+          }
+        },
+        {
+          "name": "Создать тренировку",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"workoutId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/workouts"
+          }
+        },
+        {
+          "name": "Изменить тренировку",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/workouts/{{workoutId}}",
+            "description": "Можно изменить status и intensity. Допустимые статусы — planned, in_progress, completed и cancelled. Переход зависит от текущего статуса. Интенсивность задаётся числом от 1 до 10.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Получить упражнения тренировки",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/workouts/{{workoutId}}/exercises"
+          }
+        },
+        {
+          "name": "Добавить упражнение в тренировку",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"workoutEntryId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/workouts/{{workoutId}}/exercises",
+            "description": "Для силового упражнения передайте weight, sets и reps. Для упражнения на время передайте exercise_id и duration в секундах. Сохранённый workoutEntryId — ID записи в тренировке.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exercise_id\": \"{{catalogExerciseId}}\",\n  \"weight\": 25,\n  \"sets\": 3,\n  \"reps\": 10,\n  \"completed\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Изменить упражнение в тренировке",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/workouts/{{workoutId}}/exercises/{{workoutEntryId}}",
+            "description": "Используйте id записи из списка упражнений тренировки. Передайте только изменяемые поля с учётом типа упражнения.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weight\": 30,\n  \"completed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Удалить упражнение из тренировки",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/workouts/{{workoutId}}/exercises/{{workoutEntryId}}"
+          }
+        },
+        {
+          "name": "Удалить тренировку",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/workouts/{{workoutId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Рейтинг",
+      "item": [
+        {
+          "name": "Рейтинг за день",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/leaderboard/daily"
+          }
+        },
+        {
+          "name": "Рейтинг за неделю",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/leaderboard/weekly"
+          }
+        },
+        {
+          "name": "Рейтинг за месяц",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/leaderboard/monthly"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Состояние Gateway",
+      "item": [
+        {
+          "name": "Проверить, что Gateway запущен",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Проверить готовность зависимостей",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ready",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Получить метрики Prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/metrics",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
