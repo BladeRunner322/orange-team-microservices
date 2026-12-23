@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ApiError } from './api'
 import { exerciseTypeLabels } from './exercise-data'
 import type { Exercise } from './exercise-data'
 import type { ProtectedRequest } from './session'
@@ -23,7 +24,7 @@ const submitLabels = {
 }
 
 export function WorkoutExerciseDialog({
-  workoutId, action, catalog, catalogError, request, suspended, onRetryCatalog, onClose, onChanged,
+  workoutId, action, catalog, catalogError, request, suspended, onRetryCatalog, onClose, onChanged, onEditConflict,
 }: {
   workoutId: string
   action: ExerciseAction
@@ -34,6 +35,7 @@ export function WorkoutExerciseDialog({
   onRetryCatalog: () => void
   onClose: () => void
   onChanged: (saved: WorkoutExercise | null) => void
+  onEditConflict: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pendingRequest = useRef<AbortController | null>(null)
@@ -100,7 +102,13 @@ export function WorkoutExerciseDialog({
         close()
       }
     } catch (error) {
-      if (!signal.aborted) setErrorMessage(workoutExerciseError(error, failures[action.kind]))
+      if (signal.aborted) return
+      if (action.kind === 'edit' && error instanceof ApiError && error.status === 409) {
+        close()
+        onEditConflict()
+      } else {
+        setErrorMessage(workoutExerciseError(error, failures[action.kind]))
+      }
     } finally {
       pendingRequest.current = null
       if (!signal.aborted) setIsSaving(false)

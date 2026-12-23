@@ -86,6 +86,11 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
     setExerciseAttempt((previous) => previous + 1)
   }
 
+  function reloadWorkoutAndExercises() {
+    setRefresh({ kind: 'workout', phase: 'pending' })
+    reloadExercises()
+  }
+
   function onExerciseChanged(id: string, saved: WorkoutExercise | null) {
     setExercises((current) => {
       if (!current || !('data' in current)) return current
@@ -126,10 +131,7 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
     } catch (error) {
       if (!signal.aborted) {
         const staleMessage = staleWorkoutMessage(error)
-        if (staleMessage) {
-          setRefresh({ kind: 'workout', phase: 'pending' })
-          reloadExercises()
-        }
+        if (staleMessage) reloadWorkoutAndExercises()
         const message = staleMessage ?? (change.kind === 'exercise'
           ? workoutExerciseError(error, 'Не удалось изменить отметку. Попробуйте ещё раз.')
           : workoutMutationError(error, 'Не удалось сохранить тренировку. Попробуйте ещё раз.'))
@@ -187,7 +189,8 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           </dd>
         </div>
       </dl>
-      {issue?.kind === 'status' && <p className="workout-error" role="alert">{issue.message}</p>}
+      {(issue?.kind === 'status' || (workout.is_deleted && issue?.kind === 'exercise')) &&
+        <p className="workout-error" role="alert">{issue.message}</p>}
       {refresh?.phase === 'error' && (
         <div className="workout-panel workout-message">
           <p className="workout-error" role="alert">
@@ -195,8 +198,8 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           </p>
           <button className="workout-button" type="button" disabled={suspended || saving || (editing && refresh.kind === 'score')}
             onClick={() => {
-              if (refresh.kind === 'workout') reloadExercises()
-              setRefresh({ kind: refresh.kind, phase: 'pending' })
+              if (refresh.kind === 'workout') reloadWorkoutAndExercises()
+              else setRefresh({ kind: 'score', phase: 'pending' })
             }}>
             {refresh.kind === 'score' ? 'Повторить загрузку очков' : 'Обновить данные'}
           </button>
@@ -229,8 +232,15 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
       )}
       {!workout.is_deleted && (
         <WorkoutExercises workout={workout} result={exercises} request={request} suspended={suspended}
-          disabled={editing || blocked} completionError={issue?.kind === 'exercise' ? issue.message : undefined}
+          disabled={editing || blocked} mutationError={issue?.kind === 'exercise' ? issue.message : undefined}
           onRetry={reloadExercises} onCompletion={(entry) => void save({ kind: 'exercise', entry })}
+          onEditConflict={() => {
+            setIssue({
+              kind: 'exercise',
+              message: 'Упражнение изменилось во время сохранения. Проверьте актуальные параметры перед редактированием.',
+            })
+            reloadWorkoutAndExercises()
+          }}
           onChanged={(id, saved) => {
             setIssue(null)
             onExerciseChanged(id, saved)

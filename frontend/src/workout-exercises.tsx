@@ -11,17 +11,18 @@ import type { WorkoutExercise, WorkoutExercisesResult } from './workout-exercise
 type LoadResult<T> = { data: T } | { error: string } | null
 
 export function WorkoutExercises({
-  workout, result, request, suspended, disabled, completionError, onRetry, onCompletion, onChanged,
+  workout, result, request, suspended, disabled, mutationError, onRetry, onCompletion, onChanged, onEditConflict,
 }: {
   workout: Workout
   result: WorkoutExercisesResult
   request: ProtectedRequest
   suspended: boolean
   disabled: boolean
-  completionError?: string
+  mutationError?: string
   onRetry: () => void
   onCompletion: (entry: WorkoutExercise) => void
   onChanged: (id: string, saved: WorkoutExercise | null) => void
+  onEditConflict: () => void
 }) {
   const [catalog, setCatalog] = useState<LoadResult<Exercise[]>>(null)
   const [catalogAttempt, setCatalogAttempt] = useState(0)
@@ -90,7 +91,7 @@ export function WorkoutExercises({
           <button className="workout-button" type="button" onClick={onRetry}>Повторить</button>
         </div>
       )}
-      {completionError && <p className="workout-error" role="alert">{completionError}</p>}
+      {mutationError && <p className="workout-error" role="alert">{mutationError}</p>}
       {entries?.length === 0 && <p className="workout-panel workout-message" role="status">В тренировке пока нет упражнений.</p>}
       {entries && entries.length > 0 && (
         <ul className="workout-exercise-list" aria-label="Список упражнений тренировки">
@@ -132,6 +133,7 @@ export function WorkoutExercises({
       {canModify && action && (
         <WorkoutExerciseDialog workoutId={workout.id} action={action} catalog={catalogEntries} catalogError={catalog && 'error' in catalog ? catalog.error : null}
           request={request} suspended={suspended} onRetryCatalog={retryCatalog} onClose={() => setAction(null)}
+          onEditConflict={onEditConflict}
           onChanged={(saved) => {
             if (saved) onChanged(saved.id, saved)
             else if (action.kind === 'delete') onChanged(action.entry.id, null)

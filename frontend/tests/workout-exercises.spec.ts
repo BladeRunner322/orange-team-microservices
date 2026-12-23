@@ -77,6 +77,43 @@ test('выбор из каталога, добавление силового у
   expect(posts).toBe(1)
 })
 
+test('после 409 форма закрывается, а карточка показывает свежие параметры упражнения и очки', async ({ page }) => {
+  let patches = 0
+  await page.route('**/api/exercises', (route) => route.fulfill({ json: [squat] }))
+  await page.route(workoutAPI, (route) => route.fulfill({
+    json: { ...workout, status: 'in_progress', workout_score: patches ? 320 : 280 },
+  }))
+  await page.route(entriesAPI, (route) => route.fulfill({
+    json: [{ ...weightEntry, completed: true, weight: patches ? 65 : 55, sets: patches ? 5 : 3 }],
+  }))
+  await page.route(`${entriesAPI}/${weightEntry.id}`, (route) => {
+    expect(route.request().method()).toBe('PATCH')
+    expect(route.request().postDataJSON()).toEqual({ weight: 60 })
+    patches++
+    return route.fulfill({ status: 409, json: { error: 'conflict: concurrent update' } })
+  })
+
+  await page.goto(detailURL)
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: squat.name }) })
+  const stats = page.getByLabel('Сведения о тренировке')
+  await expect(stats.getByText('280', { exact: true })).toBeVisible()
+  await row.getByRole('button', { name: 'Изменить' }).click()
+  const edit = page.getByRole('dialog', { name: 'Изменить упражнение' })
+  await expect(edit.getByLabel('Вес (кг)')).toHaveValue('55')
+  await edit.getByLabel('Вес (кг)').fill('60')
+  await edit.getByRole('button', { name: 'Сохранить' }).click()
+
+  await expect(edit).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText('Упражнение изменилось во время сохранения.')
+  await expect(stats.getByText('320', { exact: true })).toBeVisible()
+  await expect(row.getByText('65', { exact: true })).toBeVisible()
+  await expect(row.getByText('5', { exact: true })).toBeVisible()
+  await row.getByRole('button', { name: 'Изменить' }).click()
+  await expect(edit.getByLabel('Вес (кг)')).toHaveValue('65')
+  await expect(edit.getByLabel('Подходы')).toHaveValue('5')
+  expect(patches).toBe(1)
+})
+
 test('упражнение на время, подтверждение удаления на телефоне и повтор чтения очков отдельно от DELETE', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   let saved: typeof timeEntry | undefined
