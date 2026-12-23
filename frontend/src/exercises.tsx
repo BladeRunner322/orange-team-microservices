@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from './api'
-import { exerciseTypeLabels, maxExerciseDifficulty, readExercise, readExercises } from './exercise-data'
+import { exercisePath, exerciseTypeLabels, maxExerciseDifficulty, readExercise, readExercises } from './exercise-data'
 import type { Exercise } from './exercise-data'
+import { ExerciseDelete } from './exercise-delete'
+import { ExerciseEditor } from './exercise-editor'
 import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import './exercises.css'
@@ -10,6 +12,7 @@ import './exercises.css'
 type ExercisesProps = {
   request: ProtectedRequest
   suspended: boolean
+  isAdmin: boolean
 }
 
 type ExerciseResult =
@@ -23,18 +26,22 @@ export function ExercisesPage(props: ExercisesProps) {
   return <ExerciseScreen key={exerciseId ?? ''} exerciseId={exerciseId} {...props} />
 }
 
-function ExerciseScreen({ exerciseId, request, suspended }: ExercisesProps & { exerciseId?: string }) {
+function ExerciseScreen({ exerciseId, request, suspended, isAdmin }: ExercisesProps & { exerciseId?: string }) {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<ExerciseResult | null>(null)
+  const [editing, setEditing] = useState(false)
+  const editorButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  const navigate = useNavigate()
+  const exercise = result?.status === 'detail' ? result.exercise : undefined
+  const loaded = result?.status === 'list' || result?.status === 'detail'
+  const canManage = isAdmin && (result?.status === 'list' || exercise?.is_deleted === false)
 
   useEffect(() => {
-    if (suspended) {
-      setResult(null)
-      return
-    }
+    if (suspended || loaded) return
 
     const controller = new AbortController()
-    const path = exerciseId ? `/exercises/${encodeURIComponent(exerciseId)}` as const : '/exercises'
+    const path = exerciseId ? exercisePath(exerciseId) : '/exercises'
 
     request(path, controller.signal).then((response) => {
       if (!controller.signal.aborted) {
@@ -50,11 +57,29 @@ function ExerciseScreen({ exerciseId, request, suspended }: ExercisesProps & { e
     })
 
     return () => controller.abort()
-  }, [attempt, exerciseId, request, suspended])
+  }, [attempt, exerciseId, loaded, request, suspended])
+
+  useEffect(() => {
+    if (!isAdmin) setEditing(false)
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (!editing && wasEditing.current) editorButton.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
 
   function retry() {
     setResult(null)
     setAttempt((previous) => previous + 1)
+  }
+
+  function onSaved(saved: Exercise) {
+    setEditing(false)
+    if (exerciseId) {
+      setResult({ status: 'detail', exercise: saved })
+    } else {
+      navigate(exercisePath(saved.id))
+    }
   }
 
   return (
@@ -65,10 +90,21 @@ function ExerciseScreen({ exerciseId, request, suspended }: ExercisesProps & { e
         </Link>
       )}
       {exerciseId ? (
-        <SectionHeader title={result?.status === 'detail' ? result.exercise.name : 'Упражнение'} />
+        <SectionHeader title={exercise?.name ?? 'Упражнение'} />
       ) : (
         <SectionHeader title="Упражнения" description="Каталог упражнений для тренировок" />
       )}
+      {canManage && (editing ? (
+        <ExerciseEditor exercise={exercise} request={request} onCancel={() => setEditing(false)} onSaved={onSaved} />
+      ) : (
+        <div className="exercise-actions exercise-toolbar">
+          <button ref={editorButton} className="exercise-button exercise-primary" type="button" onClick={() => setEditing(true)}>
+            {exercise ? 'Редактировать' : 'Создать упражнение'}
+          </button>
+          {exercise && <ExerciseDelete exercise={exercise} request={request} suspended={suspended}
+            onDeleted={() => navigate('/exercises', { replace: true })} />}
+        </div>
+      ))}
       {!result && (
         <p className="exercise-panel exercise-message" role="status">
           {exerciseId ? 'Загружаем упражнение…' : 'Загружаем каталог…'}
@@ -81,7 +117,7 @@ function ExerciseScreen({ exerciseId, request, suspended }: ExercisesProps & { e
         </div>
       )}
       {result?.status === 'list' && <ExerciseList exercises={result.exercises} />}
-      {result?.status === 'detail' && <ExerciseDetails exercise={result.exercise} />}
+      {exercise && !editing && <ExerciseDetails exercise={exercise} />}
     </div>
   )
 }
@@ -113,7 +149,7 @@ function ExerciseList({ exercises }: { exercises: Exercise[] }) {
         <li key={exercise.id}>
           <Link
             className="exercise-panel exercise-preview"
-            to={`/exercises/${encodeURIComponent(exercise.id)}`}
+            to={exercisePath(exercise.id)}
             aria-labelledby={`exercise-${exercise.id}`}
           >
             <span className="exercise-type">{exerciseTypeLabels[exercise.type]}</span>

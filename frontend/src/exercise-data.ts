@@ -16,6 +16,26 @@ export type Exercise = {
   is_deleted: boolean
 }
 
+export function exercisePath(id: string): `/exercises/${string}` {
+  return `/exercises/${encodeURIComponent(id)}`
+}
+
+export function exerciseMutationError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 400:
+        if (error.message === 'invalid name') return 'Проверьте символы в названии упражнения.'
+        if (error.message === 'invalid description') return 'Проверьте символы в описании. Введите его без переносов строк.'
+        return 'Проверьте данные упражнения и попробуйте ещё раз.'
+      case 403: return 'У вас нет прав на управление каталогом упражнений.'
+      case 404: return 'Упражнение не найдено или удалено.'
+      case 409: return 'В каталоге уже есть упражнение с таким названием.'
+      case 503: return 'Каталог упражнений временно недоступен. Попробуйте ещё раз.'
+    }
+  }
+  return fallback
+}
+
 function isExercise(value: unknown): value is Exercise {
   return !!value && typeof value === 'object' &&
     'id' in value && typeof value.id === 'string' && value.id !== '' &&

@@ -7,7 +7,7 @@ import { ExercisesPage } from './exercises'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
 import { SectionHeader } from './section-header'
-import { logout, refreshAccessToken } from './session'
+import { hasAdminRole, logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import './app.css'
 
@@ -36,6 +36,7 @@ function usesMobileLayout() {
 
 type Account = {
   fullName: string | null
+  isAdmin: boolean
 }
 
 type ActiveSession = {
@@ -136,7 +137,7 @@ export function App() {
   const signIn = useCallback((accessToken: string) => {
     activeSession.current = { accessToken }
     setRecoveryFailed(false)
-    setSession({ status: 'authenticated', account: { fullName: null } })
+    setSession({ status: 'authenticated', account: { fullName: null, isAdmin: hasAdminRole(accessToken) } })
   }, [])
 
   const recoverSession = useCallback((active: ActiveSession) => {
@@ -149,6 +150,10 @@ export function App() {
       active.refreshFailed = false
       if (accessToken) {
         active.accessToken = accessToken
+        const isAdmin = hasAdminRole(accessToken)
+        setSession((current) => current.status === 'authenticated' && current.account.isAdmin !== isAdmin
+          ? { status: 'authenticated', account: { ...current.account, isAdmin } }
+          : current)
       } else {
         activeSession.current = null
         setSession({ status: 'anonymous' })
@@ -244,7 +249,7 @@ export function App() {
       if (fullName) {
         setSession((current) => (
           current.status === 'authenticated'
-            ? { status: 'authenticated', account: { fullName } }
+            ? { status: 'authenticated', account: { ...current.account, fullName } }
             : current
         ))
       }
@@ -309,7 +314,9 @@ export function App() {
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
         <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         <Route path="/profile" element={<ProfilePage request={requestProtectedJSON} suspended={recoveryFailed} />} />
-        <Route path="/exercises/:exerciseId?" element={<ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/exercises/:exerciseId?" element={
+          <ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} isAdmin={account?.isAdmin ?? false} />
+        } />
         {sections.map(({ path, title }) => (
           <Route key={path} path={path} element={<SectionHeader title={title} />} />
         ))}

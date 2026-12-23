@@ -21,6 +21,22 @@ export function readAccessToken(response: unknown): string {
   throw new ApiError('response', 'Missing access token in session response')
 }
 
+export function hasAdminRole(accessToken: string): boolean {
+  const [header, payload, signature, extra] = accessToken.split('.')
+  if (!header || !payload || !signature || extra !== undefined) {
+    return false
+  }
+
+  try {
+    // Роль из токена нужна для интерфейса. Права на операции проверяет Gateway.
+    const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), (byte) => byte.charCodeAt(0))
+    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes))
+    return !!claims && typeof claims === 'object' && 'role' in claims && claims.role === 'admin'
+  } catch {
+    return false
+  }
+}
+
 export function refreshAccessToken(): Promise<string | null> {
   // Параллельные вызовы ждут один ответ, поскольку refresh cookie ротируется.
   pendingRefresh ??= requestJSON('/refresh', {
