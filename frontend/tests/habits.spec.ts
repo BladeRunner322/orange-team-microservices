@@ -14,10 +14,18 @@ const habit = {
 const listURL = '/app/habits'
 const detailURL = `${listURL}/${habit.id}`
 const habitAPI = `**/api/habits/${habit.id}`
+const historyAPI = (url: URL) => url.pathname === `/api/habits/${habit.id}/completions`
+const today = '2026-12-23'
+const now = new Date(`${today}T00:05:00Z`)
+
+function completionOn(date: string) {
+  return { habit_id: habit.id, date, created_at: `${date}T00:03:00Z` }
+}
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/refresh', (route) => route.fulfill({ json: { access_token: accessToken } }))
   await page.route('**/api/account/me', (route) => route.fulfill({ json: { full_name: 'Тестовый аккаунт' } }))
+  await page.route(historyAPI, (route) => route.fulfill({ json: [] }))
 })
 
 test('обычный пользователь создаёт привычку, открывает карточку из списка и очищает описание', async ({ page }) => {
@@ -115,21 +123,25 @@ test('на телефоне удаление требует подтвержде
 })
 
 test('после ошибки загрузки можно повторить запрос, удалённая карточка доступна только для чтения', async ({ page }) => {
+  await page.clock.setFixedTime(now)
   await page.route('**/api/habits', (route) => route.fulfill({ status: 503 }))
   await page.route(habitAPI, (route) => route.fulfill({ json: { ...habit, is_deleted: true } }))
+  await page.route(historyAPI, (route) => route.fulfill({ json: [completionOn(today)] }))
 
   await page.goto(listURL)
   await expect(page.getByRole('alert')).toHaveText('Сервис привычек временно недоступен.')
   await page.route('**/api/habits', (route) => route.fulfill({ json: [habit] }))
   await page.getByRole('button', { name: 'Повторить' }).click()
   await page.getByRole('link', { name: habit.name }).click()
-  await expect(page.getByRole('status')).toHaveText('Привычка удалена.')
+  await expect(page.getByRole('status').filter({ hasText: 'Привычка удалена.' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Даты выполнений' }).locator('time')).toHaveAttribute('datetime', today)
   await expect(page.getByRole('button', { name: 'Редактировать' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Удалить привычку' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Отметить выполнение' })).toHaveCount(0)
 })
 
 test('отметка и её отмена показывают статус из Gateway после повторного чтения', async ({ page }) => {
+  await page.clock.setFixedTime(now)
   let completed = false
   let description = habit.description
   let pauseNextRead = false
@@ -139,7 +151,9 @@ test('отметка и её отмена показывают статус из
   const postReply = new Promise<void>((resolve) => { releasePost = resolve })
   const readReply = new Promise<void>((resolve) => { releaseRead = resolve })
 
-  await page.route('**/api/habits', (route) => route.fulfill({ json: [{ ...habit, description, completed_today: completed }] }))
+  await page.route('**/api/habits', (route) => route.fulfill({
+    json: [{ ...habit, description, completed_today: completed, streak: completed ? 1 : 0 }],
+  }))
   await page.route(habitAPI, async (route) => {
     const request = route.request()
     if (request.method() === 'PATCH') {
@@ -154,8 +168,9 @@ test('отметка и её отмена показывают статус из
       calls.push('GET')
       await readReply
     }
-    await route.fulfill({ json: { ...habit, description, completed_today: completed } })
+    await route.fulfill({ json: { ...habit, description, completed_today: completed, streak: completed ? 1 : 0 } })
   })
+  await page.route(historyAPI, (route) => route.fulfill({ json: completed ? [completionOn(today)] : [] }))
   await page.route(`${habitAPI}/complete`, async (route) => {
     const request = route.request()
     expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
@@ -173,9 +188,14 @@ test('отметка и её отмена показывают статус из
 
   await page.goto(listURL)
   const card = page.getByRole('link', { name: habit.name })
-  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено')
+  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено Серия 0 дней')
   await card.click()
   const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const history = page.getByRole('region', { name: 'История выполнений' })
+  const dates = history.getByRole('list', { name: 'Даты выполнений' })
+  const week = history.getByRole('button', { name: '7 дней' })
+  await week.click()
+  await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
   const status = completion.getByRole('status')
   const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
   await expect(status).toHaveText('Не выполнено')
@@ -189,6 +209,9 @@ test('отметка и её отмена показывают статус из
   await expect(status).toHaveText('Не выполнено')
   releaseRead()
   await expect(status).toHaveText('Выполнено')
+  await expect(week).toHaveAttribute('aria-pressed', 'true')
+  await expect(dates.locator('time')).toHaveAttribute('datetime', today)
+  await expect(history.getByText('Текущая серия 1 день')).toBeVisible()
 
   await page.getByRole('button', { name: 'Редактировать' }).click()
   const editor = page.getByRole('form', { name: 'Редактировать привычку' })
@@ -196,17 +219,22 @@ test('отметка и её отмена показывают статус из
   await editor.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByText('Описание не добавлено.')).toBeVisible()
   await expect(status).toHaveText('Выполнено')
+  await expect(history.getByText('Текущая серия 1 день')).toBeVisible()
+  await expect(week).toHaveAttribute('aria-pressed', 'true')
 
   const back = page.getByRole('link', { name: 'К списку привычек' })
   await back.click()
-  await expect(card).toHaveAccessibleDescription('Сегодня выполнено')
+  await expect(card).toHaveAccessibleDescription('Сегодня выполнено Серия 1 день')
   await card.click()
+  await expect(dates.locator('time')).toHaveAttribute('datetime', today)
   await completion.getByRole('button', { name: 'Отменить отметку' }).click()
   await expect(status).toHaveText('Не выполнено')
+  await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
+  await expect(history.getByText('Текущая серия 0 дней')).toBeVisible()
   await expect(mark).toBeEnabled()
   expect(calls).toEqual(['POST', 'GET', 'DELETE'])
   await back.click()
-  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено')
+  await expect(card).toHaveAccessibleDescription('Сегодня не выполнено Серия 0 дней')
 })
 
 test('ошибка обновления карточки после отметки позволяет повторить только чтение', async ({ page }) => {
@@ -242,4 +270,102 @@ test('ошибка обновления карточки после отметк
   await expect(status).toHaveText('Выполнено')
   await expect(error).toHaveCount(0)
   expect(writes).toBe(2)
+})
+
+test.describe('История выполнений', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(now)
+    await page.route(habitAPI, (route) => route.fulfill({ json: { ...habit, streak: 12 } }))
+  })
+
+  test('на телефоне история использует даты UTC и показывает серию из карточки', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.route(historyAPI, (route) => {
+      const request = route.request()
+      expect(request.method()).toBe('GET')
+      expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
+      const params = new URL(request.url()).searchParams
+      expect(params.get('to')).toBe(today)
+      if (params.get('from') === '2026-11-24') {
+        return route.fulfill({ json: [completionOn('2026-12-10'), completionOn('2026-12-14')] })
+      }
+      if (params.get('from') === '2026-12-17') return route.fulfill({ json: [] })
+      expect(params.get('from')).toBe('2026-09-25')
+      return route.fulfill({ json: [completionOn('2026-10-10')] })
+    })
+
+    await page.goto(detailURL)
+    const history = page.getByRole('region', { name: 'История выполнений' })
+    const dates = history.getByRole('list', { name: 'Даты выполнений' }).locator('time')
+    const series = history.getByText('Текущая серия 12 дней')
+    await expect(history.getByRole('button', { name: '30 дней' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(dates).toHaveCount(2)
+    await expect(dates.nth(0)).toHaveAttribute('datetime', '2026-12-14')
+    await expect(dates.nth(1)).toHaveAttribute('datetime', '2026-12-10')
+    await expect(series).toBeVisible()
+
+    await history.getByRole('button', { name: '7 дней' }).click()
+    await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
+    await expect(dates).toHaveCount(0)
+    await expect(series).toBeVisible()
+
+    await history.getByRole('button', { name: '90 дней' }).click()
+    await expect(dates).toHaveAttribute('datetime', '2026-10-10')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  })
+
+  test('историю с ошибкой или некорректной датой можно повторно загрузить за тот же период', async ({ page }) => {
+    let response: 'unavailable' | 'invalid' | 'ready' = 'unavailable'
+    await page.route(historyAPI, (route) => {
+      const params = new URL(route.request().url()).searchParams
+      expect(params.get('to')).toBe(today)
+      if (params.get('from') === '2026-11-24') return route.fulfill({ json: [] })
+      expect(params.get('from')).toBe('2026-12-17')
+      if (response === 'unavailable') return route.fulfill({ status: 503 })
+      return route.fulfill({ json: [completionOn(response === 'invalid' ? '2026-02-31' : today)] })
+    })
+
+    await page.goto(detailURL)
+    const history = page.getByRole('region', { name: 'История выполнений' })
+    const retry = history.getByRole('button', { name: 'Повторить' })
+    const error = history.getByRole('alert')
+    await history.getByRole('button', { name: '7 дней' }).click()
+    await expect(error).toHaveText('История выполнений временно недоступна.')
+    await expect(page.getByRole('button', { name: 'Отметить выполнение' })).toBeEnabled()
+    await expect(history.getByText('Текущая серия 12 дней')).toBeVisible()
+
+    response = 'invalid'
+    await retry.click()
+    await expect(error).toHaveText('Не удалось загрузить историю выполнений.')
+
+    response = 'ready'
+    await retry.click()
+    await expect(history.getByRole('list', { name: 'Даты выполнений' }).locator('time')).toHaveAttribute('datetime', today)
+    await expect(error).toHaveCount(0)
+    await expect(history.getByRole('button', { name: '7 дней' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('смена периода отменяет предыдущий запрос истории', async ({ page }) => {
+    const weekRequest = (url: URL) => historyAPI(url) && url.searchParams.get('from') === '2026-12-17'
+    const longRequest = (url: URL) => historyAPI(url) && url.searchParams.get('from') === '2026-09-25'
+    await page.route(weekRequest, () => {})
+    await page.route(longRequest, (route) => route.fulfill({ json: [completionOn('2026-10-10')] }))
+
+    await page.goto(detailURL)
+    const history = page.getByRole('region', { name: 'История выполнений' })
+    await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
+    const requestedWeek = page.waitForRequest((request) => weekRequest(new URL(request.url())))
+    await history.getByRole('button', { name: '7 дней' }).click()
+    const pending = await requestedWeek
+    await expect(history.getByRole('status')).toHaveText('Загружаем историю…')
+
+    const cancelled = page.waitForEvent('requestfailed', (request) => request === pending)
+    await history.getByRole('button', { name: '90 дней' }).click()
+    await cancelled
+    await expect(history.getByRole('list', { name: 'Даты выполнений' }).locator('time'))
+      .toHaveAttribute('datetime', '2026-10-10')
+    await expect(history.getByRole('button', { name: '90 дней' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })
