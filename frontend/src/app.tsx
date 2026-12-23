@@ -4,6 +4,7 @@ import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
 import { Brand } from './brand'
 import { ExercisesPage } from './exercises'
+import { HabitsPage } from './habits'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
 import { SectionHeader } from './section-header'
@@ -11,14 +12,10 @@ import { hasAdminRole, logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import './app.css'
 
-const sections = [
-  { path: '/workouts', title: 'Тренировки', icon: '▥' },
-  { path: '/habits', title: 'Привычки', icon: '✓' },
-]
-
 const navigation = [
   { path: '/leaderboard', title: 'Рейтинг', icon: '♜' },
-  ...sections,
+  { path: '/workouts', title: 'Тренировки', icon: '▥' },
+  { path: '/habits', title: 'Привычки', icon: '✓' },
   { path: '/exercises', title: 'Упражнения', icon: '▤' },
   { path: '/profile', title: 'Профиль', icon: '◎' },
 ]
@@ -317,9 +314,8 @@ export function App() {
         <Route path="/exercises/:exerciseId?" element={
           <ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} isAdmin={account?.isAdmin ?? false} />
         } />
-        {sections.map(({ path, title }) => (
-          <Route key={path} path={path} element={<SectionHeader title={title} />} />
-        ))}
+        <Route path="/habits/:habitId?" element={<HabitsPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/workouts" element={<SectionHeader title="Тренировки" />} />
         <Route
           path="*"
           element={
