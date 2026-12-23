@@ -125,14 +125,32 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
     }
   }
 
+  const management = canManage && !editing && (
+    <div className="habit-actions habit-toolbar">
+      <button ref={editorButton} className="habit-button habit-primary" type="button"
+        onClick={() => setEditing(true)} disabled={updatingCompletion || needsCompletionRefresh}>
+        {habit ? 'Редактировать' : 'Создать привычку'}
+      </button>
+      {habit && <HabitDelete habit={habit} request={request} suspended={suspended} disabled={updatingCompletion}
+        onDeleted={() => navigate('/habits', { replace: true })} />}
+    </div>
+  )
+
   return (
-    <div className="habits">
+    <div className={habitId ? 'habits habit-detail' : 'habits'}>
       {habitId && (
-        <Link className="habit-button habit-back" to="/habits">
-          <span aria-hidden="true">←</span> К списку привычек
-        </Link>
+        <div className="habit-navigation">
+          <Link className="habit-back" to="/habits">
+            <span aria-hidden="true">←</span> К списку привычек
+          </Link>
+          {management}
+        </div>
       )}
-      <SectionHeader title={habitId ? habit?.name ?? 'Привычка' : 'Привычки'} />
+      {habitId ? (
+        <SectionHeader title={habit?.name ?? 'Привычка'} description={habit && (habit.description || 'Описание не добавлено.')} />
+      ) : (
+        <SectionHeader title="Привычки" description="Трекер ежедневных привычек" />
+      )}
       {!result && (
         <p className="habit-panel habit-message" role="status">
           {habitId ? 'Загружаем привычку…' : 'Загружаем привычки…'}
@@ -144,26 +162,18 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
           {result.retryable && <button className="habit-button" type="button" onClick={retry}>Повторить</button>}
         </div>
       )}
-      {canManage && (editing ? (
+      {!habitId && management}
+      {canManage && editing && (
         <HabitEditor habit={habit} request={request} onCancel={() => setEditing(false)} onSaved={onSaved} />
-      ) : (
-        <div className="habit-actions habit-toolbar">
-          <button ref={editorButton} className="habit-button habit-primary" type="button"
-            onClick={() => setEditing(true)} disabled={updatingCompletion || needsCompletionRefresh}>
-            {habit ? 'Редактировать' : 'Создать привычку'}
-          </button>
-          {habit && <HabitDelete habit={habit} request={request} suspended={suspended} disabled={updatingCompletion}
-            onDeleted={() => navigate('/habits', { replace: true })} />}
-        </div>
-      ))}
+      )}
       {result?.status === 'list' && <HabitList habits={result.habits} />}
       {habit && !editing && (
-        <>
+        <div className="habit-overview">
           {habit.is_deleted && <p className="habit-panel habit-message" role="status">Привычка удалена.</p>}
           {!habit.is_deleted && (
-            <section className="habit-panel habit-completion" aria-labelledby="habit-completion-title">
+            <section className="habit-panel habit-summary" aria-labelledby="habit-completion-title">
               <h2 id="habit-completion-title">Сегодня (UTC)</h2>
-              <p className="habit-completion-status" role="status">
+              <p className="habit-status" data-completed={habit.completed_today || undefined} role="status">
                 {habit.completed_today ? 'Выполнено' : 'Не выполнено'}
               </p>
               {completion?.status === 'error' && <p className="habit-error" role="alert">{completion.message}</p>}
@@ -182,14 +192,14 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
               </div>
             </section>
           )}
-          <section className="habit-panel habit-description" aria-labelledby="habit-description-title">
-            <h2 id="habit-description-title">Описание</h2>
-            <p>{habit.description || 'Описание не добавлено.'}</p>
+          <section className="habit-panel habit-summary" aria-labelledby="habit-streak-title">
+            <h2 id="habit-streak-title">Текущая серия</h2>
+            <p className="habit-streak">{formatDays.format(habit.streak)}</p>
           </section>
-        </>
+        </div>
       )}
       {habit && (
-        <HabitHistory habit={habit} request={request} suspended={suspended} hidden={editing} revision={historyRevision} />
+        <HabitHistory habitId={habit.id} request={request} suspended={suspended} hidden={editing} revision={historyRevision} />
       )}
     </div>
   )
