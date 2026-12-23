@@ -196,15 +196,32 @@
   letter-spacing: normal;
 }
 
+.habit-summary {
+  padding: 0.875rem 1rem;
+}
+
 .habit-status,
 .habit-streak {
-  margin: 0.65rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.6rem 0 0;
   font-size: 1.125rem;
   font-weight: 700;
 }
 
-.habit-status[data-completed],
-.habit-streak {
+.habit-status svg,
+.habit-streak svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.habit-check {
+  color: #81c96e;
+}
+
+.habit-streak[data-active] {
   color: var(--accent-ink);
 }
 
@@ -213,7 +230,22 @@
 }
 
 .habit-summary .habit-actions {
-  margin-top: 0.75rem;
+  margin-top: 0.3rem;
+}
+
+.habit-summary-action {
+  border-color: transparent;
+  padding-inline: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.habit-summary-action:hover:not(:disabled) {
+  color: var(--ink);
+  background: transparent;
+  text-decoration: underline;
 }
 
 .habit-history-note {

@@ -17,6 +17,9 @@ const habitAPI = `**/api/habits/${habit.id}`
 const historyAPI = (url: URL) => url.pathname === `/api/habits/${habit.id}/completions`
 const today = '2026-12-23'
 const now = new Date(`${today}T00:05:00Z`)
+const nextDay = '2026-12-24'
+const beforeMidnight = new Date(`${today}T23:59:59Z`)
+const afterMidnight = new Date(`${nextDay}T00:00:01Z`)
 
 function completionOn(date: string) {
   return { habit_id: habit.id, date, created_at: `${date}T00:03:00Z` }
@@ -45,10 +48,12 @@ test('карточка показывает действия над баннер
   await expect(heading.getByText('Solo Leveling', { exact: true })).toBeVisible()
   await expect(heading.getByText(namedHabit.description)).toBeVisible()
 
-  const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const completion = page.getByRole('region', { name: 'Сегодня, 23 декабря' })
   const streak = page.getByRole('region', { name: 'Текущая серия' })
   const history = page.getByRole('region', { name: 'История выполнений' })
   await expect(completion.getByRole('status')).toHaveText('Выполнено')
+  await expect(completion.getByRole('status').locator('svg')).toBeVisible()
+  await expect(streak.locator('svg')).toBeVisible()
   await expect(history.getByRole('table', { name: /декабрь 2026/i })).toBeVisible()
 
   const edit = (await page.getByRole('button', { name: 'Редактировать' }).boundingBox())!
@@ -218,7 +223,7 @@ test('отметка и её отмена показывают статус из
   await page.route(`${habitAPI}/complete`, async (route) => {
     const request = route.request()
     expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
-    expect(request.postData()).toBeNull()
+    expect(request.postDataJSON()).toEqual({ date: today })
     calls.push(request.method())
     if (request.method() === 'POST') {
       await postReply
@@ -234,7 +239,7 @@ test('отметка и её отмена показывают статус из
   const card = page.getByRole('link', { name: habit.name })
   await expect(card).toHaveAccessibleDescription('Сегодня не выполнено Серия 0 дней')
   await card.click()
-  const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const completion = page.getByRole('region', { name: /^Сегодня,/ })
   const streak = page.getByRole('region', { name: 'Текущая серия' })
   const history = page.getByRole('region', { name: 'История выполнений' })
   const dates = history.locator('time[data-completed]')
@@ -283,6 +288,111 @@ test('отметка и её отмена показывают статус из
   await expect(card).toHaveAccessibleDescription('Сегодня не выполнено Серия 0 дней')
 })
 
+test('после полуночи UTC первое нажатие перечитывает карточку и календарь', async ({ page }) => {
+  await page.clock.setFixedTime(beforeMidnight)
+  let date = today
+  let completed = true
+  let releaseHistory!: () => void
+  const pendingHistory = new Promise<void>((resolve) => { releaseHistory = resolve })
+  const historyEndDates: Array<string | null> = []
+  const mutations: { method: string; body: unknown }[] = []
+
+  await page.route(habitAPI, (route) => route.fulfill({ json: { ...habit, completed_today: completed } }))
+  await page.route(historyAPI, async (route) => {
+    const to = new URL(route.request().url()).searchParams.get('to')
+    historyEndDates.push(to)
+    if (to === nextDay) await pendingHistory
+    const dates = date === nextDay && completed ? [today, nextDay] : [today]
+    return route.fulfill({ json: dates.map(completionOn) })
+  })
+  await page.route(`${habitAPI}/complete`, (route) => {
+    const request = route.request()
+    mutations.push({ method: request.method(), body: request.postDataJSON() })
+    completed = request.method() === 'POST'
+    return route.fulfill({ status: 204 })
+  })
+
+  await page.goto(detailURL)
+  const completion = page.getByRole('region', { name: /^Сегодня,/ })
+  const status = completion.getByRole('status')
+  const cancel = completion.getByRole('button', { name: 'Отменить отметку' })
+  const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
+  const history = page.getByRole('region', { name: 'История выполнений' })
+  const nextDayCell = history.getByRole('table').locator(`time[datetime="${nextDay}"]`)
+  await expect(cancel).toBeEnabled()
+  await expect(nextDayCell).toHaveAttribute('data-outside-period', 'true')
+
+  date = nextDay
+  completed = false
+  await page.clock.setFixedTime(afterMidnight)
+
+  await cancel.click()
+  await expect(status).toHaveText('Не выполнено')
+  await expect(completion.getByRole('heading')).toHaveText('Сегодня, 24 декабря')
+  await expect(status.locator('svg')).toHaveCount(0)
+  await expect.poll(() => historyEndDates).toContain(nextDay)
+  await expect(mark).toBeDisabled()
+  expect(mutations).toEqual([])
+
+  releaseHistory()
+  await expect(mark).toBeEnabled()
+  await expect(nextDayCell).not.toHaveAttribute('data-outside-period', 'true')
+  await mark.click()
+  await expect(nextDayCell).toHaveAttribute('data-completed', 'true')
+  expect(mutations).toEqual([{ method: 'POST', body: { date: nextDay } }])
+})
+
+test('повтор запроса после обновления сессии сохраняет дату до полуночи UTC', async ({ page }) => {
+  await page.clock.setFixedTime(beforeMidnight)
+  let date = today
+  let refreshRequests = 0
+  let releaseRefresh!: () => void
+  const pendingRefresh = new Promise<void>((resolve) => { releaseRefresh = resolve })
+  const renewToken = 'test-renewed-token'
+  const completed = new Set([today, nextDay])
+  const mutations: { method: string; token: string | undefined; body: unknown }[] = []
+
+  await page.route('**/api/refresh', async (route) => {
+    refreshRequests++
+    if (refreshRequests === 1) return route.fulfill({ json: { access_token: accessToken } })
+    await pendingRefresh
+    return route.fulfill({ json: { access_token: renewToken } })
+  })
+  await page.route(habitAPI, (route) => route.fulfill({ json: { ...habit, completed_today: completed.has(date) } }))
+  await page.route(historyAPI, (route) => {
+    const to = new URL(route.request().url()).searchParams.get('to') ?? date
+    return route.fulfill({ json: [...completed].filter((day) => day <= to).map(completionOn) })
+  })
+  await page.route(`${habitAPI}/complete`, (route) => {
+    const request = route.request()
+    const token = request.headers().authorization
+    const body = request.postDataJSON()
+    mutations.push({ method: request.method(), token, body })
+    if (token !== `Bearer ${renewToken}`) return route.fulfill({ status: 401 })
+    completed.delete(body?.date ?? date)
+    return route.fulfill({ status: 204 })
+  })
+
+  await page.goto(detailURL)
+  const completion = page.getByRole('region', { name: /^Сегодня,/ })
+  const cancel = completion.getByRole('button', { name: 'Отменить отметку' })
+  await cancel.click()
+  await expect.poll(() => refreshRequests).toBe(2)
+
+  date = nextDay
+  await page.clock.setFixedTime(afterMidnight)
+  releaseRefresh()
+
+  const dates = page.getByRole('region', { name: 'История выполнений' }).locator('time[data-completed]')
+  await expect(dates).toHaveAttribute('datetime', nextDay)
+  await expect(completion.getByRole('status')).toHaveText('Выполнено')
+  await expect(cancel).toBeEnabled()
+  expect(mutations).toEqual([
+    { method: 'DELETE', token: `Bearer ${accessToken}`, body: { date: today } },
+    { method: 'DELETE', token: `Bearer ${renewToken}`, body: { date: today } },
+  ])
+})
+
 test('ошибка обновления карточки после отметки позволяет повторить только чтение', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   let writes = 0
@@ -299,7 +409,7 @@ test('ошибка обновления карточки после отметк
   })
 
   await page.goto(detailURL)
-  const completion = page.getByRole('region', { name: 'Сегодня (UTC)' })
+  const completion = page.getByRole('region', { name: /^Сегодня,/ })
   const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
   const status = completion.getByRole('status')
   const error = completion.getByRole('alert')

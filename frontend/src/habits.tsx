@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from './api'
-import { formatDays, habitMutationError, habitPath, readHabit, readHabits } from './habit-data'
+import { formatDays, habitMutationError, habitPath, readHabit, readHabits, todayUTC } from './habit-data'
 import type { Habit } from './habit-data'
 import { HabitDelete } from './habit-delete'
 import { HabitEditor } from './habit-editor'
@@ -10,6 +10,8 @@ import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import './habits.css'
 
+const formatHabitDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
 type HabitsProps = {
   request: ProtectedRequest
   suspended: boolean
@@ -17,13 +19,14 @@ type HabitsProps = {
 
 type LoadResult =
   | { status: 'list'; habits: Habit[] }
-  | { status: 'detail'; habit: Habit }
+  | { status: 'detail'; habit: Habit; date: string }
   | { status: 'error'; message: string; retryable: boolean }
 
 type CompletionPhase = 'saving' | 'refreshing'
 type CompletionUpdate =
   | { status: 'pending'; phase: CompletionPhase }
   | { status: 'error'; phase: CompletionPhase; message: string }
+  | { status: 'waitingForHistory'; date: string }
 
 export function HabitsPage(props: HabitsProps) {
   const { habitId } = useParams()
@@ -41,20 +44,27 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
   const editorButton = useRef<HTMLButtonElement>(null)
   const wasEditing = useRef(false)
   const navigate = useNavigate()
-  const habit = result?.status === 'detail' ? result.habit : undefined
+  const detail = result?.status === 'detail' ? result : undefined
+  const habit = detail?.habit
   const loaded = result?.status === 'list' || result?.status === 'detail'
   const canManage = loaded && !habit?.is_deleted
-  const updatingCompletion = completion?.status === 'pending'
-  const needsCompletionRefresh = completion?.phase === 'refreshing'
+  const waitingForHistory = completion?.status === 'waitingForHistory'
+  const updatingCompletion = completion?.status === 'pending' || waitingForHistory
+  const needsCompletionRefresh = completion !== null && 'phase' in completion && completion.phase === 'refreshing'
+
+  const onHistoryLoaded = useCallback((date: string) => {
+    setCompletion((current) => current?.status === 'waitingForHistory' && current.date === date ? null : current)
+  }, [])
 
   useEffect(() => {
     if (suspended || loaded) return
 
     const controller = new AbortController()
+    const date = todayUTC()
     request(habitId ? habitPath(habitId) : '/habits', controller.signal).then((response) => {
       if (!controller.signal.aborted) {
         setResult(habitId
-          ? { status: 'detail', habit: readHabit(response) }
+          ? { status: 'detail', habit: readHabit(response), date }
           : { status: 'list', habits: readHabits(response) })
       }
     }).catch((error: unknown) => {
@@ -80,38 +90,46 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
   }
 
   function onSaved(saved: Habit) {
-    if (habit) {
+    if (detail) {
       setEditing(false)
       setCompletion(null)
       // PATCH возвращает флаг выполнения и серию без расчёта.
-      setResult({ status: 'detail', habit: { ...saved, completed_today: habit.completed_today, streak: habit.streak } })
+      setResult({
+        ...detail,
+        habit: { ...saved, completed_today: detail.habit.completed_today, streak: detail.habit.streak },
+      })
     } else {
       navigate(habitPath(saved.id))
     }
   }
 
   async function updateCompletion(method?: 'POST' | 'DELETE') {
-    if (!habit || habit.is_deleted || suspended || pendingCompletion.current) return
+    if (!detail || detail.habit.is_deleted || suspended || updatingCompletion || pendingCompletion.current) return
 
     const controller = new AbortController()
     pendingCompletion.current = controller
-    const path = habitPath(habit.id)
-    let phase: CompletionPhase = method ? 'saving' : 'refreshing'
+    const path = habitPath(detail.habit.id)
+    const actionDate = todayUTC()
+    // Действие относится к дню, для которого Gateway загрузил статус.
+    const mutation = detail.date === actionDate ? method : undefined
+    let phase: CompletionPhase = mutation ? 'saving' : 'refreshing'
     setCompletion({ status: 'pending', phase })
 
     try {
-      if (method) {
-        await request(`${path}/complete`, controller.signal, { method })
+      if (mutation) {
+        await request(`${path}/complete`, controller.signal, { method: mutation, json: { date: actionDate } })
         controller.signal.throwIfAborted()
-        setHistoryRevision((previous) => previous + 1)
         phase = 'refreshing'
         setCompletion({ status: 'pending', phase })
       }
 
+      const date = todayUTC()
+      const dayChanged = date !== detail.date
+      if (mutation && !dayChanged) setHistoryRevision((previous) => previous + 1)
       const response = await request(path, controller.signal)
       if (!controller.signal.aborted) {
-        setResult({ status: 'detail', habit: readHabit(response) })
-        setCompletion(null)
+        setResult({ status: 'detail', habit: readHabit(response), date })
+        setCompletion(dayChanged ? { status: 'waitingForHistory', date } : null)
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -167,13 +185,21 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
         <HabitEditor habit={habit} request={request} onCancel={() => setEditing(false)} onSaved={onSaved} />
       )}
       {result?.status === 'list' && <HabitList habits={result.habits} />}
-      {habit && !editing && (
+      {detail && habit && !editing && (
         <div className="habit-overview">
           {habit.is_deleted && <p className="habit-panel habit-message" role="status">Привычка удалена.</p>}
           {!habit.is_deleted && (
             <section className="habit-panel habit-summary" aria-labelledby="habit-completion-title">
-              <h2 id="habit-completion-title">Сегодня (UTC)</h2>
-              <p className="habit-status" data-completed={habit.completed_today || undefined} role="status">
+              <h2 id="habit-completion-title">
+                Сегодня, <time dateTime={detail.date} title="Дата по UTC">{formatHabitDate.format(new Date(detail.date))}</time>
+              </h2>
+              <p className="habit-status" role="status">
+                {habit.completed_today && (
+                  <svg className="habit-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m8.5 12 2.4 2.4 4.7-5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
                 {habit.completed_today ? 'Выполнено' : 'Не выполнено'}
               </p>
               {completion?.status === 'error' && <p className="habit-error" role="alert">{completion.message}</p>}
@@ -184,7 +210,7 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
                     {updatingCompletion ? 'Обновляем статус…' : 'Повторить загрузку'}
                   </button>
                 ) : (
-                  <button className="habit-button" type="button" disabled={updatingCompletion}
+                  <button className="habit-button habit-summary-action" type="button" disabled={updatingCompletion}
                     onClick={() => void updateCompletion(habit.completed_today ? 'DELETE' : 'POST')}>
                     {habit.completed_today ? 'Отменить отметку' : 'Отметить выполнение'}
                   </button>
@@ -194,12 +220,19 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
           )}
           <section className="habit-panel habit-summary" aria-labelledby="habit-streak-title">
             <h2 id="habit-streak-title">Текущая серия</h2>
-            <p className="habit-streak">{formatDays.format(habit.streak)}</p>
+            <p className="habit-streak" data-active={habit.streak > 0 || undefined}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 22a7 7 0 0 0 7-7c0-3.1-1.6-5-3.4-6.7-1.5-1.4-2.6-3-2.6-5.3-2.8 1.5-4.1 3.9-3.7 6.1.3 1.4 1.3 2.3 1.3 3.6a2 2 0 0 1-4 .2A6.7 6.7 0 0 0 5 17a6.7 6.7 0 0 0 7 5Z" />
+              </svg>
+              {formatDays.format(habit.streak)}
+            </p>
           </section>
         </div>
       )}
-      {habit && (
-        <HabitHistory habitId={habit.id} request={request} suspended={suspended} hidden={editing} revision={historyRevision} />
+      {detail && (
+        <HabitHistory habitId={detail.habit.id} date={detail.date} request={request} suspended={suspended}
+          hidden={editing} revision={historyRevision} onLoaded={onHistoryLoaded} />
       )}
     </div>
   )

@@ -10,22 +10,24 @@ const formatDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZ
 const formatMonth = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' })
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
-type HistoryResult = { period: Period; revision: number } & (
-  | { status: 'ready'; from: string; to: string; dates: string[] }
+type HistoryResult = { period: Period; revision: number; to: string } & (
+  | { status: 'ready'; from: string; dates: string[] }
   | { status: 'error'; message: string }
 )
 
-export function HabitHistory({ habitId, request, suspended, hidden, revision }: {
+export function HabitHistory({ habitId, date: to, request, suspended, hidden, revision, onLoaded }: {
   habitId: string
+  date: string
   request: ProtectedRequest
   suspended: boolean
   hidden: boolean
   revision: number
+  onLoaded: (date: string) => void
 }) {
   const [period, setPeriod] = useState<Period>(30)
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<HistoryResult | null>(null)
-  const current = result?.period === period && result.revision === revision ? result : null
+  const current = result?.period === period && result.revision === revision && result.to === to ? result : null
 
   useEffect(() => {
     if (suspended) {
@@ -34,30 +36,29 @@ export function HabitHistory({ habitId, request, suspended, hidden, revision }: 
     }
 
     const controller = new AbortController()
-    const lastDay = new Date()
-    const firstDay = new Date(lastDay)
+    const firstDay = new Date(to)
     // Gateway включает обе границы периода.
     firstDay.setUTCDate(firstDay.getUTCDate() - (period - 1))
     const from = firstDay.toISOString().slice(0, 10)
-    const to = lastDay.toISOString().slice(0, 10)
     const query = new URLSearchParams({ from, to })
 
     request(`${habitPath(habitId)}/completions?${query}`, controller.signal).then((response) => {
       if (!controller.signal.aborted) {
         const dates = readCompletionDates(response)
         setResult({ status: 'ready', from, to, dates, period, revision })
+        onLoaded(to)
       }
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         const message = error instanceof ApiError && error.status === 503
           ? 'История выполнений временно недоступна.'
           : 'Не удалось загрузить историю выполнений.'
-        setResult({ status: 'error', period, revision, message })
+        setResult({ status: 'error', period, revision, to, message })
       }
     })
 
     return () => controller.abort()
-  }, [attempt, habitId, period, request, revision, suspended])
+  }, [attempt, habitId, onLoaded, period, request, revision, suspended, to])
 
   function selectPeriod(nextPeriod: Period) {
     if (nextPeriod === period) return

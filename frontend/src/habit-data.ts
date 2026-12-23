@@ -14,6 +14,10 @@ export type Habit = HabitFields & {
 
 export const formatDays = new Intl.NumberFormat('ru-RU', { style: 'unit', unit: 'day', unitDisplay: 'long' })
 
+export function todayUTC(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
 export function habitPath(id: string): `/habits/${string}` {
   return `/habits/${encodeURIComponent(id)}`
 }
