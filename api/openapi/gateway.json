@@ -1,6 +1,329 @@
 {
   "components": {
     "schemas": {
+      "auth.AccessTokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "enum": [
+              "Bearer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type"
+        ],
+        "type": "object"
+      },
+      "auth.AccountResponse": {
+        "properties": {
+          "full_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "type": "object"
+      },
+      "auth.LoginRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "auth.LogoutResponse": {
+        "properties": {
+          "status": {
+            "enum": [
+              "logged out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth.RegisterRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          },
+          "password": {
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "full_name",
+          "password"
+        ],
+        "type": "object"
+      },
+      "auth.RegisterResponse": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "exercises.CreateExerciseRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "difficulty": {
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 3,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "weight",
+              "duration"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "difficulty",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "exercises.ExerciseResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "weight",
+              "duration"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "description",
+          "difficulty",
+          "id",
+          "is_deleted",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "exercises.PatchExerciseRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "difficulty": {
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 3,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "habits.CompleteHabitRequest": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "habits.CompletionResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "habit_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "date",
+          "habit_id"
+        ],
+        "type": "object"
+      },
+      "habits.CreateHabitRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "habits.HabitResponse": {
+        "properties": {
+          "completed_today": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "streak": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "completed_today",
+          "created_at",
+          "description",
+          "id",
+          "is_deleted",
+          "name",
+          "streak",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "habits.PatchHabitRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "habits.UncompleteHabitRequest": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "httputil.ErrorResponse": {
         "properties": {
           "error": {
@@ -62,6 +385,376 @@
           "updated_at"
         ],
         "type": "object"
+      },
+      "profiles.GetUserResponse": {
+        "properties": {
+          "birth_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "height_cm": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "profile_completed": {
+            "type": "boolean"
+          },
+          "sex": {
+            "enum": [
+              "male",
+              "female"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "weight_kg": {
+            "format": "double",
+            "type": "number"
+          },
+          "workout_score": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workout_score_available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "created_at",
+          "profile_completed",
+          "user_id",
+          "workout_score",
+          "workout_score_available"
+        ],
+        "type": "object"
+      },
+      "profiles.PatchUserRequest": {
+        "properties": {
+          "birth_date": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "height_cm": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "sex": {
+            "description": "Допустимые значения — male и female.",
+            "nullable": true,
+            "type": "string"
+          },
+          "weight_kg": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "profiles.UserProfileResponse": {
+        "properties": {
+          "birth_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "height_cm": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "profile_completed": {
+            "type": "boolean"
+          },
+          "sex": {
+            "enum": [
+              "male",
+              "female"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "weight_kg": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "created_at",
+          "profile_completed",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "workouts.CreateWorkoutExerciseRequest": {
+        "properties": {
+          "completed": {
+            "default": false,
+            "nullable": true,
+            "type": "boolean"
+          },
+          "duration": {
+            "format": "int32",
+            "maximum": 86400,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "exercise_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reps": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "weight": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise_id"
+        ],
+        "type": "object"
+      },
+      "workouts.PatchWorkoutExerciseRequest": {
+        "properties": {
+          "completed": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "duration": {
+            "format": "int32",
+            "maximum": 86400,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "reps": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "weight": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "workouts.PatchWorkoutRequest": {
+        "properties": {
+          "intensity": {
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "completed",
+              "cancelled",
+              null
+            ],
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "workouts.WorkoutExerciseResponse": {
+        "properties": {
+          "completed": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difficulty": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "duration": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "exercise_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "exercise_load": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reps": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weight": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "workout_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "completed",
+          "created_at",
+          "difficulty",
+          "duration",
+          "exercise_id",
+          "exercise_load",
+          "id",
+          "reps",
+          "sets",
+          "version",
+          "weight",
+          "workout_id"
+        ],
+        "type": "object"
+      },
+      "workouts.WorkoutResponse": {
+        "properties": {
+          "completed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "intensity": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          },
+          "personal_score_coefficient": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "workout_score": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "intensity",
+          "is_deleted",
+          "personal_score_coefficient",
+          "status",
+          "user_id",
+          "version",
+          "workout_score"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -69,6 +762,11 @@
         "bearerFormat": "JWT",
         "scheme": "bearer",
         "type": "http"
+      },
+      "RefreshCookie": {
+        "in": "cookie",
+        "name": "refresh_token",
+        "type": "apiKey"
       }
     }
   },
@@ -79,6 +777,1770 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/account/me": {
+      "get": {
+        "operationId": "getCurrentAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.AccountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор аккаунта"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Аккаунт не найден"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении имени"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис авторизации временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса авторизации"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении имени"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить имя текущего аккаунта",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/exercises": {
+      "get": {
+        "description": "Если активных упражнений нет, возвращается пустой массив.",
+        "operationId": "listExercises",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/exercises.ExerciseResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении каталога"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис упражнений временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса упражнений"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении каталога"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить каталог упражнений",
+        "tags": [
+          "Exercises"
+        ]
+      },
+      "post": {
+        "description": "Требуется роль admin.",
+        "operationId": "createExercise",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/exercises.CreateExerciseRequest"
+              }
+            }
+          },
+          "description": "Данные нового упражнения",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/exercises.ExerciseResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный JSON или поля упражнения"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется роль admin"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Название упражнения уже занято"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при создании упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис упражнений временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса упражнений"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при создании упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Создать упражнение",
+        "tags": [
+          "Exercises"
+        ]
+      }
+    },
+    "/exercises/{exerciseId}": {
+      "delete": {
+        "description": "Требуется роль admin. Ответ 204 также возвращается, если упражнение уже удалено или отсутствует.",
+        "operationId": "deleteExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор упражнения",
+            "in": "path",
+            "name": "exerciseId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Упражнение удалено"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор упражнения"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется роль admin"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при удалении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис упражнений временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса упражнений"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при удалении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Удалить упражнение",
+        "tags": [
+          "Exercises"
+        ]
+      },
+      "get": {
+        "description": "По идентификатору доступны и удалённые упражнения. У них is_deleted=true.",
+        "operationId": "getExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор упражнения",
+            "in": "path",
+            "name": "exerciseId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/exercises.ExerciseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор упражнения"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Упражнение не найдено"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис упражнений временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса упражнений"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить упражнение",
+        "tags": [
+          "Exercises"
+        ]
+      },
+      "patch": {
+        "description": "Требуется роль admin. Можно изменить название, описание и сложность. Пропущенное поле и поле со значением null сохраняют прежнее значение.",
+        "operationId": "patchExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор упражнения",
+            "in": "path",
+            "name": "exerciseId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/exercises.PatchExerciseRequest"
+              }
+            }
+          },
+          "description": "Изменения упражнения",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/exercises.ExerciseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор, JSON или поля упражнения"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется роль admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Упражнение не найдено или удалено"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Название упражнения уже занято"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис упражнений временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса упражнений"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Обновить упражнение",
+        "tags": [
+          "Exercises"
+        ]
+      }
+    },
+    "/habits": {
+      "get": {
+        "description": "Если привычек нет, возвращается пустой массив.",
+        "operationId": "listHabits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/habits.HabitResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении привычек"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении привычек"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить список привычек",
+        "tags": [
+          "Habits"
+        ]
+      },
+      "post": {
+        "operationId": "createHabit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/habits.CreateHabitRequest"
+              }
+            }
+          },
+          "description": "Название и необязательное описание привычки",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/habits.HabitResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный JSON или поля привычки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка с таким названием уже существует"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при создании привычки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при создании привычки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Создать привычку",
+        "tags": [
+          "Habits"
+        ]
+      }
+    },
+    "/habits/{habitId}": {
+      "delete": {
+        "description": "Ответ 204 также возвращается, если привычка уже удалена или отсутствует.",
+        "operationId": "deleteHabit",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Привычка удалена"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор привычки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при удалении привычки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при удалении привычки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Удалить привычку",
+        "tags": [
+          "Habits"
+        ]
+      },
+      "get": {
+        "operationId": "getHabit",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/habits.HabitResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор привычки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении привычки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении привычки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить привычку",
+        "tags": [
+          "Habits"
+        ]
+      },
+      "patch": {
+        "description": "Пропущенное поле и null сохраняют прежнее значение. Пустая строка в description очищает описание.",
+        "operationId": "patchHabit",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/habits.PatchHabitRequest"
+              }
+            }
+          },
+          "description": "Изменения привычки",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/habits.HabitResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор, JSON или поля привычки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка с таким названием уже существует"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении привычки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении привычки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Обновить привычку",
+        "tags": [
+          "Habits"
+        ]
+      }
+    },
+    "/habits/{habitId}/complete": {
+      "delete": {
+        "description": "По умолчанию используется сегодня по UTC. Можно указать дату до семи дней назад включительно. Ответ 204 возвращается и при отсутствии отметки на указанную дату.",
+        "operationId": "uncompleteHabit",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/habits.UncompleteHabitRequest"
+              }
+            }
+          },
+          "description": "Дата выполнения"
+        },
+        "responses": {
+          "204": {
+            "description": "Отметка снята"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор, JSON или дата"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при снятии отметки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при снятии отметки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Снять отметку выполнения привычки",
+        "tags": [
+          "Habits"
+        ]
+      },
+      "post": {
+        "description": "По умолчанию используется сегодня по UTC. Можно указать дату до семи дней назад включительно. Повторная отметка на ту же дату возвращает 204.",
+        "operationId": "completeHabit",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/habits.CompleteHabitRequest"
+              }
+            }
+          },
+          "description": "Дата выполнения"
+        },
+        "responses": {
+          "204": {
+            "description": "Выполнение отмечено"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор, JSON или дата"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при отметке выполнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при отметке выполнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Отметить выполнение привычки",
+        "tags": [
+          "Habits"
+        ]
+      }
+    },
+    "/habits/{habitId}/completions": {
+      "get": {
+        "description": "Границы периода включительные. Если выполнений за период нет, возвращается пустой массив.",
+        "operationId": "listHabitCompletions",
+        "parameters": [
+          {
+            "description": "Идентификатор привычки",
+            "in": "path",
+            "name": "habitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Начало периода. По умолчанию за 30 дней до to",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Конец периода. По умолчанию сегодня по UTC",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/habits.CompletionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор, дата или порядок границ периода"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Привычка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении истории"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис привычек временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса привычек"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении истории"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить историю выполнений",
+        "tags": [
+          "Habits"
+        ]
+      }
+    },
     "/leaderboard/daily": {
       "get": {
         "description": "Возвращает снимок рейтинга за день. Если участников нет, entries содержит пустой массив. Если имя участника недоступно, full_name отсутствует.",
@@ -361,6 +2823,1963 @@
         "summary": "Недельный рейтинг",
         "tags": [
           "Leaderboard"
+        ]
+      }
+    },
+    "/login": {
+      "post": {
+        "operationId": "login",
+        "parameters": [
+          {
+            "description": "Заголовок защиты от CSRF",
+            "in": "header",
+            "name": "X-CSRF-Protection",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Источник запроса. При наличии должен входить в список доверенных",
+            "in": "header",
+            "name": "Origin",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.LoginRequest"
+              }
+            }
+          },
+          "description": "Email и пароль",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.AccessTokenResponse"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie refresh_token с HttpOnly, SameSite=Lax, Path=/ и Max-Age. Атрибут Secure зависит от конфигурации Gateway",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный JSON или поля запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Неверный email или пароль"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Проверка защиты от CSRF не пройдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при входе"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис авторизации временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса авторизации"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при входе"
+          }
+        },
+        "summary": "Войти в аккаунт",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/logout": {
+      "post": {
+        "operationId": "logout",
+        "parameters": [
+          {
+            "description": "Заголовок защиты от CSRF",
+            "in": "header",
+            "name": "X-CSRF-Protection",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Источник запроса. При наличии должен входить в список доверенных",
+            "in": "header",
+            "name": "Origin",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.LogoutResponse"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Удаляет cookie refresh_token через Max-Age=0 с Path=/",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный формат refresh token"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Refresh token отсутствует"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Проверка защиты от CSRF не пройдена"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при завершении сессии"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис авторизации временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса авторизации"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при завершении сессии"
+          }
+        },
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ],
+        "summary": "Завершить сессию",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "parameters": [
+          {
+            "description": "Заголовок защиты от CSRF",
+            "in": "header",
+            "name": "X-CSRF-Protection",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Источник запроса. При наличии должен входить в список доверенных",
+            "in": "header",
+            "name": "Origin",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.AccessTokenResponse"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Новая cookie refresh_token с HttpOnly, SameSite=Lax, Path=/ и Max-Age. Атрибут Secure зависит от конфигурации Gateway",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Refresh token отсутствует или недействителен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Проверка защиты от CSRF не пройдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении сессии"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис авторизации временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса авторизации"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении сессии"
+          }
+        },
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ],
+        "summary": "Обновить сессию",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/register": {
+      "post": {
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.RegisterRequest"
+              }
+            }
+          },
+          "description": "Email, пароль и имя",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.RegisterResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный JSON или поля запроса"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Email уже занят"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при регистрации"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис авторизации временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса авторизации"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при регистрации"
+          }
+        },
+        "summary": "Зарегистрировать аккаунт",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/users/me": {
+      "delete": {
+        "operationId": "deleteMyProfile",
+        "responses": {
+          "204": {
+            "description": "Профиль удалён"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Профиль не найден"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при удалении профиля"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис профилей временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса профилей"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при удалении профиля"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Удалить свой профиль",
+        "tags": [
+          "Profiles"
+        ]
+      },
+      "get": {
+        "description": "Если профиля ещё нет, он создаётся. Если не удалось получить балл за тренировки, профиль возвращается с workout_score_available=false.",
+        "operationId": "getMyProfile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/profiles.GetUserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Не удалось получить профиль"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении профиля"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить свой профиль",
+        "tags": [
+          "Profiles"
+        ]
+      },
+      "patch": {
+        "description": "Пропущенное поле сохраняет прежнее значение, null сбрасывает поле, а переданное значение заменяет прежнее.",
+        "operationId": "patchMyProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/profiles.PatchUserRequest"
+              }
+            }
+          },
+          "description": "Изменения профиля",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/profiles.UserProfileResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный JSON или недопустимое значение поля"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Профиль не найден"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении профиля"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис профилей временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса профилей"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении профиля"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Обновить свой профиль",
+        "tags": [
+          "Profiles"
+        ]
+      }
+    },
+    "/workouts": {
+      "get": {
+        "description": "Если тренировок нет, возвращается пустой массив.",
+        "operationId": "listWorkouts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/workouts.WorkoutResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении тренировок"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении тренировок"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить список тренировок",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "post": {
+        "description": "Создаёт тренировку в статусе planned.",
+        "operationId": "createWorkout",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/workouts.WorkoutResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при создании тренировки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при создании тренировки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Создать тренировку",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/workouts/{workoutId}": {
+      "delete": {
+        "description": "Ответ 204 также возвращается, если доступной для удаления тренировки с таким идентификатором нет.",
+        "operationId": "deleteWorkout",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Тренировка удалена"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при удалении тренировки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при удалении тренировки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Удалить тренировку",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "get": {
+        "operationId": "getWorkout",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/workouts.WorkoutResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении тренировки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении тренировки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить тренировку",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "patch": {
+        "description": "Пропущенные поля сохраняются. status=null сохраняет статус, intensity=null сбрасывает интенсивность. Для завершения тренировки нужно хотя бы одно выполненное упражнение.",
+        "operationId": "patchWorkout",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/workouts.PatchWorkoutRequest"
+              }
+            }
+          },
+          "description": "Изменения статуса и интенсивности",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/workouts.WorkoutResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный запрос или недопустимое изменение тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка не найдена"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Конфликт параллельного обновления"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении тренировки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении тренировки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Обновить тренировку",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/workouts/{workoutId}/exercises": {
+      "get": {
+        "description": "Если в тренировке нет упражнений, возвращается пустой массив.",
+        "operationId": "listWorkoutExercises",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/workouts.WorkoutExerciseResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка не найдена"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при получении упражнений тренировки"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при получении упражнений тренировки"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Получить упражнения тренировки",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "post": {
+        "description": "Для упражнения типа weight нужны weight, sets и reps, для типа duration — только duration. Указать completed=true можно в тренировке со статусом in_progress.",
+        "operationId": "createWorkoutExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/workouts.CreateWorkoutExerciseRequest"
+              }
+            }
+          },
+          "description": "Упражнение из каталога и параметры выполнения",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/workouts.WorkoutExerciseResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный запрос или недопустимое изменение тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка не найдена"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Конфликт параллельного обновления"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при добавлении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при добавлении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Добавить упражнение в тренировку",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/workouts/{workoutId}/exercises/{exerciseId}": {
+      "delete": {
+        "description": "В доступной для редактирования тренировке повторное удаление записи возвращает 204.",
+        "operationId": "deleteWorkoutExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Идентификатор записи упражнения в тренировке",
+            "in": "path",
+            "name": "exerciseId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Упражнение удалено из тренировки"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный идентификатор или тренировка недоступна для редактирования"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка не найдена"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Конфликт параллельного обновления"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при удалении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при удалении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Удалить упражнение из тренировки",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "patch": {
+        "description": "Пропущенные поля и null сохраняют прежние значения. Обновляются параметры, применимые к типу упражнения. Указать completed=true можно в тренировке со статусом in_progress.",
+        "operationId": "patchWorkoutExercise",
+        "parameters": [
+          {
+            "description": "Идентификатор тренировки",
+            "in": "path",
+            "name": "workoutId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Идентификатор записи упражнения в тренировке",
+            "in": "path",
+            "name": "exerciseId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/workouts.PatchWorkoutExerciseRequest"
+              }
+            }
+          },
+          "description": "Изменения параметров и отметки выполнения",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/workouts.WorkoutExerciseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Некорректный запрос или недопустимое изменение тренировки"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Требуется действительный access token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Тренировка или запись упражнения не найдена"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Конфликт параллельного обновления"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Превышен лимит запросов",
+            "headers": {
+              "Retry-After": {
+                "description": "Секунды до повторного запроса при срабатывании лимитера",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Внутренняя ошибка при обновлении упражнения"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Сервис тренировок временно недоступен"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Истекло время ожидания сервиса тренировок"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httputil.ErrorResponse"
+                }
+              }
+            },
+            "description": "Другая ошибка при обновлении упражнения"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Обновить упражнение в тренировке",
+        "tags": [
+          "Workouts"
         ]
       }
     }

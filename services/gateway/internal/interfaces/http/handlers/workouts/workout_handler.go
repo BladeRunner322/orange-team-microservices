@@ -14,6 +14,22 @@ import (
 var validate = validator.New()
 
 // GetWorkoutsHandler возвращает список тренировок текущего пользователя.
+//
+// @Summary Получить список тренировок
+// @Description Если тренировок нет, возвращается пустой массив.
+// @ID listWorkouts
+// @Tags Workouts
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {array} WorkoutResponse
+// @Failure 401 {object} httputil.ErrorResponse "Требуется действительный access token"
+// @Failure 429 {object} httputil.ErrorResponse "Превышен лимит запросов"
+// @Header  429 {integer} Retry-After "Секунды до повторного запроса при срабатывании лимитера"
+// @Failure 500 {object} httputil.ErrorResponse "Внутренняя ошибка при получении тренировок"
+// @Failure 503 {object} httputil.ErrorResponse "Сервис тренировок временно недоступен"
+// @Failure 504 {object} httputil.ErrorResponse "Истекло время ожидания сервиса тренировок"
+// @Failure default {object} httputil.ErrorResponse "Другая ошибка при получении тренировок"
+// @Router /workouts [get]
 func GetWorkoutsHandler(workoutsClient ports.WorkoutsClientInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		resp, err := workoutsClient.GetWorkouts(r.Context())
@@ -28,6 +44,22 @@ func GetWorkoutsHandler(workoutsClient ports.WorkoutsClientInterface) http.Handl
 }
 
 // CreateWorkoutHandler создаёт тренировку для текущего пользователя.
+//
+// @Summary Создать тренировку
+// @Description Создаёт тренировку в статусе planned.
+// @ID createWorkout
+// @Tags Workouts
+// @Produce json
+// @Security BearerAuth
+// @Success 201 {object} WorkoutResponse
+// @Failure 401 {object} httputil.ErrorResponse "Требуется действительный access token"
+// @Failure 429 {object} httputil.ErrorResponse "Превышен лимит запросов"
+// @Header  429 {integer} Retry-After "Секунды до повторного запроса при срабатывании лимитера"
+// @Failure 500 {object} httputil.ErrorResponse "Внутренняя ошибка при создании тренировки"
+// @Failure 503 {object} httputil.ErrorResponse "Сервис тренировок временно недоступен"
+// @Failure 504 {object} httputil.ErrorResponse "Истекло время ожидания сервиса тренировок"
+// @Failure default {object} httputil.ErrorResponse "Другая ошибка при создании тренировки"
+// @Router /workouts [post]
 func CreateWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		resp, err := workoutsClient.CreateWorkout(r.Context())
@@ -42,6 +74,24 @@ func CreateWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.Han
 }
 
 // GetWorkoutHandler возвращает тренировку по идентификатору.
+//
+// @Summary Получить тренировку
+// @ID getWorkout
+// @Tags Workouts
+// @Produce json
+// @Security BearerAuth
+// @Param workoutId path string true "Идентификатор тренировки" Format(uuid)
+// @Success 200 {object} WorkoutResponse
+// @Failure 400 {object} httputil.ErrorResponse "Некорректный идентификатор тренировки"
+// @Failure 401 {object} httputil.ErrorResponse "Требуется действительный access token"
+// @Failure 404 {object} httputil.ErrorResponse "Тренировка не найдена"
+// @Failure 429 {object} httputil.ErrorResponse "Превышен лимит запросов"
+// @Header  429 {integer} Retry-After "Секунды до повторного запроса при срабатывании лимитера"
+// @Failure 500 {object} httputil.ErrorResponse "Внутренняя ошибка при получении тренировки"
+// @Failure 503 {object} httputil.ErrorResponse "Сервис тренировок временно недоступен"
+// @Failure 504 {object} httputil.ErrorResponse "Истекло время ожидания сервиса тренировок"
+// @Failure default {object} httputil.ErrorResponse "Другая ошибка при получении тренировки"
+// @Router /workouts/{workoutId} [get]
 func GetWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "workoutId")
@@ -58,6 +108,28 @@ func GetWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.Handle
 }
 
 // PatchWorkoutHandler обновляет переданные поля тренировки.
+//
+// @Summary Обновить тренировку
+// @Description Пропущенные поля сохраняются. status=null сохраняет статус, intensity=null сбрасывает интенсивность. Для завершения тренировки нужно хотя бы одно выполненное упражнение.
+// @ID patchWorkout
+// @Tags Workouts
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param workoutId path string true "Идентификатор тренировки" Format(uuid)
+// @Param workout body PatchWorkoutRequest true "Изменения статуса и интенсивности"
+// @Success 200 {object} WorkoutResponse
+// @Failure 400 {object} httputil.ErrorResponse "Некорректный запрос или недопустимое изменение тренировки"
+// @Failure 401 {object} httputil.ErrorResponse "Требуется действительный access token"
+// @Failure 404 {object} httputil.ErrorResponse "Тренировка не найдена"
+// @Failure 409 {object} httputil.ErrorResponse "Конфликт параллельного обновления"
+// @Failure 429 {object} httputil.ErrorResponse "Превышен лимит запросов"
+// @Header  429 {integer} Retry-After "Секунды до повторного запроса при срабатывании лимитера"
+// @Failure 500 {object} httputil.ErrorResponse "Внутренняя ошибка при обновлении тренировки"
+// @Failure 503 {object} httputil.ErrorResponse "Сервис тренировок временно недоступен"
+// @Failure 504 {object} httputil.ErrorResponse "Истекло время ожидания сервиса тренировок"
+// @Failure default {object} httputil.ErrorResponse "Другая ошибка при обновлении тренировки"
+// @Router /workouts/{workoutId} [patch]
 func PatchWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "workoutId")
@@ -85,6 +157,24 @@ func PatchWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.Hand
 }
 
 // DeleteWorkoutHandler помечает тренировку удалённой.
+//
+// @Summary Удалить тренировку
+// @Description Ответ 204 также возвращается, если доступной для удаления тренировки с таким идентификатором нет.
+// @ID deleteWorkout
+// @Tags Workouts
+// @Produce json
+// @Security BearerAuth
+// @Param workoutId path string true "Идентификатор тренировки" Format(uuid)
+// @Success 204 "Тренировка удалена"
+// @Failure 400 {object} httputil.ErrorResponse "Некорректный идентификатор тренировки"
+// @Failure 401 {object} httputil.ErrorResponse "Требуется действительный access token"
+// @Failure 429 {object} httputil.ErrorResponse "Превышен лимит запросов"
+// @Header  429 {integer} Retry-After "Секунды до повторного запроса при срабатывании лимитера"
+// @Failure 500 {object} httputil.ErrorResponse "Внутренняя ошибка при удалении тренировки"
+// @Failure 503 {object} httputil.ErrorResponse "Сервис тренировок временно недоступен"
+// @Failure 504 {object} httputil.ErrorResponse "Истекло время ожидания сервиса тренировок"
+// @Failure default {object} httputil.ErrorResponse "Другая ошибка при удалении тренировки"
+// @Router /workouts/{workoutId} [delete]
 func DeleteWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "workoutId")

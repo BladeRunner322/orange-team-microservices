@@ -28,17 +28,31 @@ tasks:
         trap 'rm -rf "$tmp_dir"' EXIT
         http_dir=services/gateway/internal/interfaces/http
 
+        scan_dirs=$(printf '%s,' \
+          services/gateway/cmd \
+          "$http_dir/handlers/auth" \
+          "$http_dir/handlers/exercises" \
+          "$http_dir/handlers/habits" \
+          "$http_dir/handlers/leaderboard" \
+          "$http_dir/handlers/profiles" \
+          "$http_dir/handlers/workouts" \
+          "$http_dir/httputil")
+
         go run github.com/swaggo/swag/cmd/swag@v1.16.6 init \
-          --dir "services/gateway/cmd,$http_dir/handlers/leaderboard,$http_dir/httputil" \
+          --dir "${scan_dirs%,}" \
           --generalInfo main.go --parseInternal \
           --outputTypes json --output "$tmp_dir"
 
         npx --yes --package=swagger2openapi@7.0.8 swagger2openapi \
           --outfile "$tmp_dir/openapi.json" "$tmp_dir/swagger.json"
 
-        jq -S '.components.securitySchemes.BearerAuth = {
-          type: "http", scheme: "bearer", bearerFormat: "JWT"
-        }' "$tmp_dir/openapi.json" > "$tmp_dir/gateway.json"
+        jq -S '
+          .components.securitySchemes.BearerAuth = {
+            type: "http", scheme: "bearer", bearerFormat: "JWT"
+          }
+          | .components.securitySchemes.RefreshCookie.in = "cookie"
+          | .components.schemas["workouts.PatchWorkoutRequest"].properties.status.enum += [null]
+        ' "$tmp_dir/openapi.json" > "$tmp_dir/gateway.json"
 
         mkdir -p api/openapi
         mv "$tmp_dir/gateway.json" api/openapi/gateway.json
