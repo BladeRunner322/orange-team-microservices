@@ -14,7 +14,12 @@ func SendJSON(w http.ResponseWriter, status int, data interface{}) {
 	}
 }
 
+// ErrorResponse — JSON-ответ Gateway с сообщением об ошибке.
+type ErrorResponse struct {
+	Error string `json:"error" validate:"required"`
+}
+
 // SendError отправляет JSON-ошибку с указанным статусом.
 func SendError(w http.ResponseWriter, status int, message string) {
-	SendJSON(w, status, map[string]string{"error": message})
+	SendJSON(w, status, ErrorResponse{Error: message})
 }

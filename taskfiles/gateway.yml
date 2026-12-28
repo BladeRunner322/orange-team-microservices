@@ -17,3 +17,28 @@ tasks:
     desc: Open redis-cli for Gateway Redis (rate limiting)
     cmds:
       - docker compose exec redis-gateway sh -c 'redis-cli -a "$REDIS_PASSWORD"'
+
+  openapi:
+    desc: Сгенерировать спецификацию OpenAPI 3 для Gateway
+    silent: true
+    cmds:
+      - |
+        set -eu
+        tmp_dir=$(mktemp -d)
+        trap 'rm -rf "$tmp_dir"' EXIT
+        http_dir=services/gateway/internal/interfaces/http
+
+        go run github.com/swaggo/swag/cmd/swag@v1.16.6 init \
+          --dir "services/gateway/cmd,$http_dir/handlers/leaderboard,$http_dir/httputil" \
+          --generalInfo main.go --parseInternal \
+          --outputTypes json --output "$tmp_dir"
+
+        npx --yes --package=swagger2openapi@7.0.8 swagger2openapi \
+          --outfile "$tmp_dir/openapi.json" "$tmp_dir/swagger.json"
+
+        jq -S '.components.securitySchemes.BearerAuth = {
+          type: "http", scheme: "bearer", bearerFormat: "JWT"
+        }' "$tmp_dir/openapi.json" > "$tmp_dir/gateway.json"
+
+        mkdir -p api/openapi
+        mv "$tmp_dir/gateway.json" api/openapi/gateway.json
