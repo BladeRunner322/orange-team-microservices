@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 import { readProfileData, sexLabels } from './profile-data'
 import type { ProfileData } from './profile-data'
 import { ProfileDelete } from './profile-delete'
@@ -11,10 +12,8 @@ import './profile.css'
 const formatNumber = new Intl.NumberFormat('ru-RU')
 const formatDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' })
 
-type Profile = {
-  workout_score: number
-  workout_score_available: boolean
-} & ProfileData
+type Profile = ProfileData & Pick<components['schemas']['profiles.GetUserResponse'],
+  'workout_score' | 'workout_score_available'>
 
 type ProfileResult =
   | { status: 'ready'; profile: Profile }

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError } from './api'
 import { exerciseTypeLabels } from './exercise-data'
 import type { Exercise } from './exercise-data'
+import type { components } from './gateway-api'
 import type { ProtectedRequest } from './session'
 import { fieldsByType, parameterFields, readWorkoutExercise, workoutExerciseError, workoutExercisePath, workoutExercisesPath } from './workout-exercise-data'
 import type { ExerciseParameter, WorkoutExercise } from './workout-exercise-data'
@@ -64,7 +65,7 @@ export function WorkoutExerciseDialog({
     if (suspended || pendingRequest.current || (action.kind === 'add' && !selected)) return
 
     const form = new FormData(event.currentTarget)
-    const parameters: Partial<Record<ExerciseParameter, number>> = {}
+    const parameters: Pick<components['schemas']['workouts.PatchWorkoutExerciseRequest'], ExerciseParameter> = {}
     if (action.kind !== 'delete') {
       for (const field of fields) {
         const value = Number(form.get(field))
@@ -86,7 +87,8 @@ export function WorkoutExerciseDialog({
       let saved: WorkoutExercise | null = null
       if (action.kind === 'add') {
         const response = await request(workoutExercisesPath(workoutId), signal, {
-          method: 'POST', json: { exercise_id: selectedId, ...parameters },
+          method: 'POST',
+          json: { exercise_id: selectedId, ...parameters } satisfies components['schemas']['workouts.CreateWorkoutExerciseRequest'],
         })
         saved = readWorkoutExercise(response)
       } else {

@@ -1,16 +1,8 @@
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 
-export type HabitFields = {
-  name: string
-  description: string
-}
-
-export type Habit = HabitFields & {
-  id: string
-  is_deleted: boolean
-  completed_today: boolean
-  streak: number
-}
+export type Habit = Pick<components['schemas']['habits.HabitResponse'],
+  'id' | 'name' | 'description' | 'is_deleted' | 'completed_today' | 'streak'>
 
 export const formatDays = new Intl.NumberFormat('ru-RU', { style: 'unit', unit: 'day', unitDisplay: 'long' })
 
@@ -51,7 +43,7 @@ export function readHabits(value: unknown): Habit[] {
   return value.map(readHabit)
 }
 
-export function readCompletionDates(value: unknown): string[] {
+export function readCompletionDates(value: unknown): components['schemas']['habits.CompletionResponse']['date'][] {
   if (!Array.isArray(value)) {
     throw new ApiError('response', 'Invalid habit completions response')
   }

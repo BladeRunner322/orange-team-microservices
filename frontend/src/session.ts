@@ -1,4 +1,5 @@
 import { ApiError, requestJSON } from './api'
+import type { components } from './gateway-api'
 
 export const csrfHeaders = { 'X-CSRF-Protection': '1' }
 
@@ -10,7 +11,7 @@ export type ProtectedRequest = (
 
 let pendingRefresh: Promise<string | null> | undefined
 
-export function readAccessToken(response: unknown): string {
+export function readAccessToken(response: unknown): components['schemas']['auth.AccessTokenResponse']['access_token'] {
   if (
     response && typeof response === 'object' &&
     'access_token' in response && typeof response.access_token === 'string' &&
@@ -19,6 +20,11 @@ export function readAccessToken(response: unknown): string {
     return response.access_token
   }
   throw new ApiError('response', 'Missing access token in session response')
+}
+
+export function isAccountResponse(response: unknown): response is components['schemas']['auth.AccountResponse'] {
+  return !!response && typeof response === 'object' &&
+    'full_name' in response && typeof response.full_name === 'string'
 }
 
 export function hasAdminRole(accessToken: string): boolean {

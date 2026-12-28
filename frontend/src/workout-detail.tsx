@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import { formatWorkoutDate, formatWorkoutScore, readWorkout, workoutMutationError, workoutPath, workoutStatusLabels } from './workout-data'
@@ -12,9 +13,11 @@ import {
 import type { WorkoutExercise, WorkoutExercisesResult } from './workout-exercise-data'
 import { WorkoutExercises } from './workout-exercises'
 
+type WorkoutPatch = components['schemas']['workouts.PatchWorkoutRequest']
+
 type WorkoutChange =
-  | { kind: 'status'; patch: { status: 'in_progress' | 'completed' | 'cancelled' } }
-  | { kind: 'intensity'; patch: { intensity: number | null } }
+  | { kind: 'status'; patch: { status: Exclude<WorkoutPatch['status'], 'planned' | null | undefined> } }
+  | { kind: 'intensity'; patch: Required<Pick<WorkoutPatch, 'intensity'>> }
   | { kind: 'exercise'; entry: WorkoutExercise }
 
 export function WorkoutBackLink() {
@@ -113,7 +116,8 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
     try {
       if (change.kind === 'exercise') {
         const response = await request(workoutExercisePath(workout.id, change.entry.id), signal, {
-          method: 'PATCH', json: { completed: !change.entry.completed },
+          method: 'PATCH',
+          json: { completed: !change.entry.completed } satisfies components['schemas']['workouts.PatchWorkoutExerciseRequest'],
         })
         if (!signal.aborted) onExerciseChanged(change.entry.id, readWorkoutExercise(response))
       } else {
