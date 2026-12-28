@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api'
+import type { paths } from './gateway-api'
 import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
 import './leaderboard.css'
@@ -20,19 +21,9 @@ const formatTimestamp = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'UTC',
 })
 
-type LeaderboardEntry = {
-  rank: number
-  user_id: string
-  full_name?: string
-  score: number
-}
-
-type LeaderboardResponse = {
-  period_start: string
-  period_end: string
-  updated_at: string
-  entries: LeaderboardEntry[]
-}
+type LeaderboardPath = `/leaderboard/${Period}`
+type LeaderboardResponse = paths[LeaderboardPath]['get']['responses'][200]['content']['application/json']
+type LeaderboardEntry = LeaderboardResponse['entries'][number]
 
 type LeaderboardResult =
   | { period: Period; status: 'ready'; ranking: LeaderboardResponse }

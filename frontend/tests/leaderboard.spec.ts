@@ -51,6 +51,20 @@ test('дневной рейтинг показывает место, имя, о�
   await expect(times.nth(2)).toHaveAttribute('datetime', daily.updated_at)
 })
 
+test('рейтинг показывает «Участник», если Gateway не прислал имя', async ({ page }) => {
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({
+    json: {
+      ...daily,
+      entries: [{ rank: 1, user_id: daily.entries[0].user_id, score: 1011 }],
+    },
+  }))
+
+  await page.goto('/app/leaderboard')
+
+  await expect(page.getByRole('article').getByText('Участник', { exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Участник' })).toBeVisible()
+})
+
 test('пустой рейтинг показывает сообщение', async ({ page }) => {
   await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: { ...daily, entries: [] } }))
 
