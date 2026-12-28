@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api'
+import type { operations } from './gateway-api'
 import { formatDays, habitPath, readCompletionDates } from './habit-data'
 import type { ProtectedRequest } from './session'
 
@@ -40,7 +41,7 @@ export function HabitHistory({ habitId, date: to, request, suspended, hidden, re
     // Gateway включает обе границы периода.
     firstDay.setUTCDate(firstDay.getUTCDate() - (period - 1))
     const from = firstDay.toISOString().slice(0, 10)
-    const query = new URLSearchParams({ from, to })
+    const query = new URLSearchParams({ from, to } satisfies operations['listHabitCompletions']['parameters']['query'])
 
     request(`${habitPath(habitId)}/completions?${query}`, controller.signal).then((response) => {
       if (!controller.signal.aborted) {

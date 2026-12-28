@@ -1,4 +1,5 @@
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 
 export const exerciseTypeLabels = {
   weight: 'Силовое',
@@ -7,14 +8,8 @@ export const exerciseTypeLabels = {
 
 export const maxExerciseDifficulty = 10
 
-export type Exercise = {
-  id: string
-  name: string
-  description: string
-  difficulty: number
-  type: keyof typeof exerciseTypeLabels
-  is_deleted: boolean
-}
+export type Exercise = Pick<components['schemas']['exercises.ExerciseResponse'],
+  'id' | 'name' | 'description' | 'difficulty' | 'type' | 'is_deleted'>
 
 export function exercisePath(id: string): `/exercises/${string}` {
   return `/exercises/${encodeURIComponent(id)}`

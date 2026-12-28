@@ -1,0 +1,11 @@
+{
+  "name": "orange-team-openapi",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript ../../../api/openapi/gateway.json --default-non-nullable=false -o ../../src/gateway-api.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.10.1",
+    "typescript": "5.9.3"
+  }
+}

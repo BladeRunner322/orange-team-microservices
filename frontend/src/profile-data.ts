@@ -1,16 +1,12 @@
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 
 export const sexLabels = { male: 'Мужской', female: 'Женский' }
 
-type ProfileFields = {
-  sex?: keyof typeof sexLabels
-  birth_date?: string
-  height_cm?: number
-  weight_kg?: number
-}
+type ProfileResponse = components['schemas']['profiles.GetUserResponse'] | components['schemas']['profiles.UserProfileResponse']
 
-export type ProfileData = ProfileFields & { profile_completed: boolean }
-export type ProfilePatch = { [Field in keyof ProfileFields]?: ProfileFields[Field] | null }
+export type ProfileData = Pick<ProfileResponse, 'sex' | 'birth_date' | 'height_cm' | 'weight_kg' | 'profile_completed'>
+export type ProfilePatch = components['schemas']['profiles.PatchUserRequest']
 
 export function readProfileData(response: unknown): ProfileData {
   if (response && typeof response === 'object') {

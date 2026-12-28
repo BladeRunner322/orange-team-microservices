@@ -1,4 +1,5 @@
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 
 export const workoutStatusLabels = {
   planned: 'Запланирована',
@@ -7,16 +8,8 @@ export const workoutStatusLabels = {
   cancelled: 'Отменена',
 }
 
-type WorkoutStatus = keyof typeof workoutStatusLabels
-
-export type Workout = {
-  id: string
-  status: WorkoutStatus
-  workout_score: number
-  intensity: number | null
-  created_at: string
-  is_deleted: boolean
-}
+export type Workout = Pick<components['schemas']['workouts.WorkoutResponse'],
+  'id' | 'status' | 'workout_score' | 'intensity' | 'created_at' | 'is_deleted'>
 
 export const formatWorkoutDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short' })
 export const formatWorkoutScore = new Intl.NumberFormat('ru-RU')
@@ -25,7 +18,7 @@ export function workoutPath(id: string): `/workouts/${string}` {
   return `/workouts/${encodeURIComponent(id)}`
 }
 
-function isWorkoutStatus(value: unknown): value is WorkoutStatus {
+function isWorkoutStatus(value: unknown): value is Workout['status'] {
   return typeof value === 'string' && Object.hasOwn(workoutStatusLabels, value)
 }
 

@@ -1,4 +1,5 @@
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 import { workoutPath } from './workout-data'
 
 export const parameterFields = {
@@ -15,11 +16,9 @@ export const fieldsByType = {
 
 export type ExerciseParameter = keyof typeof parameterFields
 
-export type WorkoutExercise = {
-  id: string
-  exercise_id: string
-  completed: boolean
-} & (
+type WorkoutExerciseResponse = components['schemas']['workouts.WorkoutExerciseResponse']
+
+export type WorkoutExercise = Pick<WorkoutExerciseResponse, 'id' | 'exercise_id' | 'completed' | ExerciseParameter> & (
   | { type: 'weight'; weight: number; sets: number; reps: number; duration: null }
   | { type: 'duration'; weight: null; sets: null; reps: null; duration: number }
 )

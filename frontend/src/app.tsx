@@ -7,7 +7,7 @@ import { ExercisesPage } from './exercises'
 import { HabitsPage } from './habits'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
-import { hasAdminRole, logout, refreshAccessToken } from './session'
+import { hasAdminRole, isAccountResponse, logout, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import { WorkoutsPage } from './workouts'
 import './app.css'
@@ -235,10 +235,7 @@ export function App() {
 
     const controller = new AbortController()
     requestProtectedJSON('/account/me', controller.signal).then((response) => {
-      if (
-        controller.signal.aborted || !response || typeof response !== 'object' ||
-        !('full_name' in response) || typeof response.full_name !== 'string'
-      ) {
+      if (controller.signal.aborted || !isAccountResponse(response)) {
         return
       }
 

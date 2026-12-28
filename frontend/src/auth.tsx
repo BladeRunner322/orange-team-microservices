@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { Brand } from './brand'
+import type { components } from './gateway-api'
 import { csrfHeaders, readAccessToken } from './session'
 import './login.css'
 
@@ -49,7 +50,7 @@ export function AuthPage(props: AuthPageProps) {
       if (props.mode === 'register') {
         await requestJSON('/register', {
           method: 'POST',
-          json: { email, password, full_name: fullName },
+          json: { email, password, full_name: fullName } satisfies components['schemas']['auth.RegisterRequest'],
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
@@ -62,7 +63,7 @@ export function AuthPage(props: AuthPageProps) {
         const response = await requestJSON('/login', {
           method: 'POST',
           headers: csrfHeaders,
-          json: { email, password },
+          json: { email, password } satisfies components['schemas']['auth.LoginRequest'],
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {

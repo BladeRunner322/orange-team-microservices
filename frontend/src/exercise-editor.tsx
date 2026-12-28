@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { exerciseMutationError, exercisePath, exerciseTypeLabels, maxExerciseDifficulty, readExercise } from './exercise-data'
 import type { Exercise } from './exercise-data'
+import type { components } from './gateway-api'
 import type { ProtectedRequest } from './session'
 
 const difficultyOptions = Array.from({ length: maxExerciseDifficulty }, (_, index) => index + 1)
@@ -28,7 +29,7 @@ export function ExerciseEditor({ exercise, request, onCancel, onSaved }: {
 
   const title = exercise ? 'Редактировать упражнение' : 'Новое упражнение'
   const data = { name: name.trim(), description: description.trim(), difficulty }
-  const patch: Partial<typeof data> = {}
+  const patch: components['schemas']['exercises.PatchExerciseRequest'] = {}
   if (exercise) {
     if (data.name !== exercise.name) patch.name = data.name
     if (data.description !== exercise.description) patch.description = data.description
@@ -58,7 +59,9 @@ export function ExerciseEditor({ exercise, request, onCancel, onSaved }: {
     try {
       const response = exercise
         ? await request(exercisePath(exercise.id), controller.signal, { method: 'PATCH', json: patch })
-        : await request('/exercises', controller.signal, { method: 'POST', json: { ...data, type } })
+        : await request('/exercises', controller.signal, {
+          method: 'POST', json: { ...data, type } satisfies components['schemas']['exercises.CreateExerciseRequest'],
+        })
       if (!controller.signal.aborted) {
         onSaved(readExercise(response))
       }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 import { formatDays, habitMutationError, habitPath, readHabit, readHabits, todayUTC } from './habit-data'
 import type { Habit } from './habit-data'
 import { HabitDelete } from './habit-delete'
@@ -23,6 +24,7 @@ type LoadResult =
   | { status: 'error'; message: string; retryable: boolean }
 
 type CompletionPhase = 'saving' | 'refreshing'
+type CompletionBody = components['schemas']['habits.CompleteHabitRequest'] & components['schemas']['habits.UncompleteHabitRequest']
 type CompletionUpdate =
   | { status: 'pending'; phase: CompletionPhase }
   | { status: 'error'; phase: CompletionPhase; message: string }
@@ -117,7 +119,8 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
 
     try {
       if (mutation) {
-        await request(`${path}/complete`, controller.signal, { method: mutation, json: { date: actionDate } })
+        const body = { date: actionDate } satisfies CompletionBody
+        await request(`${path}/complete`, controller.signal, { method: mutation, json: body })
         controller.signal.throwIfAborted()
         phase = 'refreshing'
         setCompletion({ status: 'pending', phase })

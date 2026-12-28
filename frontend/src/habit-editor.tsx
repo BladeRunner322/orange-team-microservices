@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from './api'
+import type { components } from './gateway-api'
 import { habitMutationError, habitPath, readHabit } from './habit-data'
-import type { Habit, HabitFields } from './habit-data'
+import type { Habit } from './habit-data'
 import type { ProtectedRequest } from './session'
 
 export function HabitEditor({ habit, request, onCancel, onSaved }: {
@@ -24,8 +25,8 @@ export function HabitEditor({ habit, request, onCancel, onSaved }: {
     return () => pendingRequest.current?.abort()
   }, [])
 
-  const data = { name: name.trim(), description: description.trim() }
-  const patch: Partial<HabitFields> = {}
+  const data = { name: name.trim(), description: description.trim() } satisfies components['schemas']['habits.CreateHabitRequest']
+  const patch: components['schemas']['habits.PatchHabitRequest'] = {}
   if (habit) {
     if (data.name !== habit.name) patch.name = data.name
     if (data.description !== habit.description) patch.description = data.description
