@@ -47,11 +47,25 @@ tasks:
           --outfile "$tmp_dir/openapi.json" "$tmp_dir/swagger.json"
 
         jq -S '
+          def upgrade_nullable:
+            walk(
+              if type == "object" and has("nullable") then
+                if .nullable == true and (.type | type) == "string" then
+                  .type = [.type, "null"]
+                  | if has("enum") and (.enum | index(null) == null) then
+                      .enum += [null]
+                    else . end
+                else . end
+                | del(.nullable)
+              else . end
+            );
+
           .components.securitySchemes.BearerAuth = {
             type: "http", scheme: "bearer", bearerFormat: "JWT"
           }
           | .components.securitySchemes.RefreshCookie.in = "cookie"
-          | .components.schemas["workouts.PatchWorkoutRequest"].properties.status.enum += [null]
+          | .components.schemas |= upgrade_nullable
+          | .openapi = "3.1.1"
         ' "$tmp_dir/openapi.json" > "$tmp_dir/gateway.json"
 
         mkdir -p api/openapi

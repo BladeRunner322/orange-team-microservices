@@ -183,21 +183,27 @@
           "description": {
             "maxLength": 1000,
             "minLength": 1,
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "difficulty": {
             "format": "int32",
             "maximum": 10,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "name": {
             "maxLength": 100,
             "minLength": 3,
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -206,8 +212,10 @@
         "properties": {
           "date": {
             "format": "date",
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -238,8 +246,10 @@
         "properties": {
           "description": {
             "maxLength": 500,
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "maxLength": 100,
@@ -302,14 +312,18 @@
         "properties": {
           "description": {
             "maxLength": 500,
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "maxLength": 100,
             "minLength": 1,
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -318,8 +332,10 @@
         "properties": {
           "date": {
             "format": "date",
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -443,23 +459,40 @@
         "properties": {
           "birth_date": {
             "format": "date",
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "height_cm": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "maximum": 210,
+            "minimum": 140,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "sex": {
             "description": "Допустимые значения — male и female.",
-            "nullable": true,
-            "type": "string"
+            "enum": [
+              "male",
+              "female",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "weight_kg": {
             "format": "double",
-            "nullable": true,
-            "type": "number"
+            "maximum": 150,
+            "minimum": 40,
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -512,15 +545,19 @@
         "properties": {
           "completed": {
             "default": false,
-            "nullable": true,
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "duration": {
             "format": "int32",
             "maximum": 86400,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "exercise_id": {
             "format": "uuid",
@@ -530,22 +567,28 @@
             "format": "int32",
             "maximum": 1000,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "sets": {
             "format": "int32",
             "maximum": 100,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "weight": {
             "format": "int32",
             "maximum": 1000,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -556,36 +599,46 @@
       "workouts.PatchWorkoutExerciseRequest": {
         "properties": {
           "completed": {
-            "nullable": true,
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "duration": {
             "format": "int32",
             "maximum": 86400,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "reps": {
             "format": "int32",
             "maximum": 1000,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "sets": {
             "format": "int32",
             "maximum": 100,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "weight": {
             "format": "int32",
             "maximum": 1000,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -596,8 +649,10 @@
             "format": "int32",
             "maximum": 10,
             "minimum": 1,
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "status": {
             "enum": [
@@ -607,8 +662,10 @@
               "cancelled",
               null
             ],
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -628,8 +685,10 @@
           },
           "duration": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "exercise_id": {
             "format": "uuid",
@@ -645,13 +704,17 @@
           },
           "reps": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "sets": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "updated_at": {
             "format": "date-time",
@@ -663,8 +726,10 @@
           },
           "weight": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "workout_id": {
             "format": "uuid",
@@ -703,8 +768,10 @@
           },
           "intensity": {
             "format": "int32",
-            "nullable": true,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "is_deleted": {
             "type": "boolean"
@@ -775,7 +842,7 @@
     "title": "Gateway API",
     "version": "1.0.0"
   },
-  "openapi": "3.0.0",
+  "openapi": "3.1.1",
   "paths": {
     "/account/me": {
       "get": {

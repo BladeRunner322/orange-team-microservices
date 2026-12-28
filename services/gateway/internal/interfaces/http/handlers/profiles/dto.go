@@ -10,10 +10,10 @@ import (
 // Nullable-поля позволяют отличить «не трогать» от «сбросить в NULL».
 type PatchUserRequest struct {
 	// Допустимые значения — male и female.
-	Sex       nullable.Nullable[string]  `json:"sex" swaggertype:"string" extensions:"x-nullable"`
-	WeightKg  nullable.Nullable[float64] `json:"weight_kg" swaggertype:"number" format:"double" extensions:"x-nullable"`
+	Sex       nullable.Nullable[string]  `json:"sex" swaggertype:"string" enums:"male,female" extensions:"x-nullable"`
+	WeightKg  nullable.Nullable[float64] `json:"weight_kg" swaggertype:"number" format:"double" minimum:"40" maximum:"150" extensions:"x-nullable"`
 	BirthDate nullable.Nullable[string]  `json:"birth_date" swaggertype:"string" format:"date" extensions:"x-nullable"`
-	HeightCm  nullable.Nullable[int32]   `json:"height_cm" swaggertype:"integer" format:"int32" extensions:"x-nullable"`
+	HeightCm  nullable.Nullable[int32]   `json:"height_cm" swaggertype:"integer" format:"int32" minimum:"140" maximum:"210" extensions:"x-nullable"`
 }
 
 // UserProfileResponse — ответ с профилем пользователя.
