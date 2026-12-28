@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'api/openapi/gateway.json'
       - '.github/workflows/frontend-ci.yml'
   push:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'api/openapi/gateway.json'
       - '.github/workflows/frontend-ci.yml'
 
 permissions:
@@ -35,6 +37,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check generated Gateway types
+        run: |
+          npm --prefix tools/openapi ci
+          git ls-files --error-unmatch -- src/gateway-api.d.ts
+          npm run generate:api-types
+          git diff --exit-code -- src/gateway-api.d.ts
 
       - name: Check types
         run: npm run typecheck
