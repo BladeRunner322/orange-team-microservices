@@ -28,6 +28,7 @@
   - [Workouts (тренировки)](#workouts-тренировки)
   - [Leaderboard (рейтинг)](#leaderboard-рейтинг)
   - [Gateway (API Gateway)](#gateway-api-gateway)
+    - [OpenAPI-контракт Gateway](#openapi-контракт-gateway)
   - [Refresh tokens flow](#refresh-tokens-flow)
   - [Rate Limiting flow](#rate-limiting-flow)
   - [RBAC flow](#rbac-flow)
@@ -1442,6 +1443,37 @@ Gateway устанавливает `HttpOnly`, `SameSite=Lax` и `Path=/`. На 
 Все три POST-запроса требуют `X-CSRF-Protection: 1`. Если присутствует `Origin`, Gateway сверяет его с `GATEWAY_AUTH_TRUSTED_ORIGINS` и возвращает `403` при несовпадении. Отсутствующий или неверный служебный заголовок также даёт `403`. `curl`, Postman и smoke-тест отправляют служебный заголовок и могут работать без `Origin`.
 
 Фронтенд вызывает `GET /api/account/me` после входа и восстановления сессии, чтобы показать имя и инициал в боковой панели. Gateway определяет пользователя по access-токену и получает имя из Auth. При отсутствующем или недействительном токене маршрут возвращает `401`.
+
+#### OpenAPI-контракт Gateway
+
+Спецификация [OpenAPI 3](api/openapi/gateway.json) описывает HTTP-маршруты,
+которые использует веб-приложение. Она генерируется из Swagger-комментариев
+обработчиков Gateway и Go DTO.
+
+Для генерации нужны Go, Task, Node.js с `npx` и `jq`. Команда запускается
+из корня репозитория.
+
+```bash
+task gateway:openapi
+```
+
+Команда сохраняет результат в `api/openapi/gateway.json`. Если меняешь
+HTTP-контракт, обнови спецификацию в том же PR. CI повторяет генерацию
+и проверяет совпадение с файлом в Git.
+
+Для просмотра спецификации в Swagger UI запусти из корня репозитория
+следующую команду.
+
+```bash
+docker run --rm \
+  -p 127.0.0.1:8089:8080 \
+  -v "$PWD/api/openapi:/spec:ro" \
+  -e SWAGGER_JSON=/spec/gateway.json \
+  docker.swagger.io/swaggerapi/swagger-ui
+```
+
+Открой <http://127.0.0.1:8089>. Для просмотра спецификации достаточно этого
+контейнера. Базовый путь `/api` в контракте рассчитан на прокси веб-приложения.
 
 ### Refresh tokens flow
 

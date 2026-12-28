@@ -12,6 +12,15 @@ import (
 	"github.com/BladeRunner322/orange-team-microservices/services/gateway/internal/bootstrap"
 )
 
+// @Title Gateway API
+// @Version 1.0.0
+// @BasePath /api
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @securityDefinitions.apikey RefreshCookie
+// @in header
+// @name refresh_token
 func main() {
 	// 1. Логгер
 	log, err := logger.NewLogger(logger.MustLoad())

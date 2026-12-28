@@ -49,6 +49,22 @@ jobs:
       - name: Download dependencies
         run: go mod download
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: Setup Task
+        uses: go-task/setup-task@v2
+        with:
+          version: '3.53.1'
+
+      - name: Check Gateway OpenAPI
+        run: |
+          task gateway:openapi
+          git ls-files --error-unmatch -- api/openapi/gateway.json > /dev/null
+          git diff --stat --exit-code -- api/openapi/gateway.json
+
       - name: Run Unit Tests
         run: go test -v ./... -short
 
