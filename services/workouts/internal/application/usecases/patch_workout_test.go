@@ -40,7 +40,7 @@ func TestPatchWorkout_Execute(t *testing.T) {
 		return domain.NewWorkoutPatch(&s, nullable.Nullable[domain.Intensity]{})
 	}
 
-	t.Run("успешно меняет intensity", func(t *testing.T) {
+	t.Run("отклоняет интенсивность до завершения", func(t *testing.T) {
 		userID := uuid.New()
 		ctx := newCtx(userID)
 		repo := newMockWorkoutRepository()
@@ -49,10 +49,12 @@ func TestPatchWorkout_Execute(t *testing.T) {
 		patch := domain.NewWorkoutPatch(nil, nullable.Nullable[domain.Intensity]{Set: true, Value: intensity7(t)})
 		uc := NewPatchWorkout(repo, repo.exerciseRepo, mockTransactionManager{}, logger.NewTestLogger())
 
-		updated, err := uc.Execute(ctx, w.ID(), patch)
+		_, err := uc.Execute(ctx, w.ID(), patch)
+		require.ErrorIs(t, err, domain.ErrCannotChangeWorkoutIntensity)
+
+		saved, err := repo.GetByID(ctx, userID, w.ID())
 		require.NoError(t, err)
-		require.NotNil(t, updated.Intensity())
-		assert.Equal(t, 7, updated.Intensity().Int())
+		assert.Nil(t, saved.Intensity())
 	})
 
 	t.Run("успешно переводит planned → in_progress", func(t *testing.T) {
@@ -68,7 +70,7 @@ func TestPatchWorkout_Execute(t *testing.T) {
 		assert.Equal(t, domain.StatusInProgress, updated.Status())
 	})
 
-	t.Run("успешно переводит in_progress → completed с хотя бы одним выполненным упражнением", func(t *testing.T) {
+	t.Run("завершает тренировку с выполненным упражнением и сохраняет интенсивность", func(t *testing.T) {
 		userID := uuid.New()
 		ctx := newCtx(userID)
 		repo := newMockWorkoutRepository()
@@ -86,22 +88,32 @@ func TestPatchWorkout_Execute(t *testing.T) {
 		require.NoError(t, err)
 
 		uc := NewPatchWorkout(repo, repo.exerciseRepo, mockTransactionManager{}, logger.NewTestLogger())
-		updated, err := uc.Execute(ctx, w.ID(), patchStatus(domain.StatusCompleted))
+		completed := domain.StatusCompleted
+		patch := domain.NewWorkoutPatch(&completed, nullable.Nullable[domain.Intensity]{Set: true, Value: intensity7(t)})
+		updated, err := uc.Execute(ctx, w.ID(), patch)
 
 		require.NoError(t, err)
 		assert.Equal(t, domain.StatusCompleted, updated.Status())
+		require.NotNil(t, updated.Intensity())
+		assert.Equal(t, 7, updated.Intensity().Int())
 	})
 
-	t.Run("нельзя завершить тренировку без completed упражнений", func(t *testing.T) {
+	t.Run("нельзя завершить тренировку с интенсивностью без выполненных упражнений", func(t *testing.T) {
 		userID := uuid.New()
 		ctx := newCtx(userID)
 		repo := newMockWorkoutRepository()
 		w := setupWorkout(t, repo, ctx, userID, domain.StatusInProgress)
 
 		uc := NewPatchWorkout(repo, repo.exerciseRepo, mockTransactionManager{}, logger.NewTestLogger())
-		_, err := uc.Execute(ctx, w.ID(), patchStatus(domain.StatusCompleted))
+		completed := domain.StatusCompleted
+		patch := domain.NewWorkoutPatch(&completed, nullable.Nullable[domain.Intensity]{Set: true, Value: intensity7(t)})
+		_, err := uc.Execute(ctx, w.ID(), patch)
 
-		assert.ErrorIs(t, err, domain.ErrCannotCompleteEmptyWorkout)
+		require.ErrorIs(t, err, domain.ErrCannotCompleteEmptyWorkout)
+		saved, err := repo.GetByID(ctx, userID, w.ID())
+		require.NoError(t, err)
+		assert.Equal(t, domain.StatusInProgress, saved.Status())
+		assert.Nil(t, saved.Intensity())
 	})
 
 	t.Run("невалидный переход — ErrInvalidStatusTransition", func(t *testing.T) {

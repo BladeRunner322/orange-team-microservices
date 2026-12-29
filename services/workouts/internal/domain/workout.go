@@ -94,11 +94,16 @@ func (w Workout) CanModifyWorkoutExercise() bool {
 // ApplyPatch применяет патч. Включает state machine и инварианты started_at / completed_at.
 func (w *Workout) ApplyPatch(patch WorkoutPatch) error {
 	// 1. Валидация — до любых мутаций.
+	nextStatus := w.status
 	if patch.Status != nil {
-		next := *patch.Status
-		if next != w.status && !w.canTransitionTo(next) {
-			return fmt.Errorf("%w: %s → %s", ErrInvalidStatusTransition, w.status, next)
+		nextStatus = *patch.Status
+		if nextStatus != w.status && !w.canTransitionTo(nextStatus) {
+			return fmt.Errorf("%w: %s → %s", ErrInvalidStatusTransition, w.status, nextStatus)
 		}
+	}
+
+	if patch.Intensity.Set && nextStatus != StatusCompleted {
+		return ErrCannotChangeWorkoutIntensity
 	}
 
 	// 2. Применение полей — независимы друг от друга.

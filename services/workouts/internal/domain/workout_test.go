@@ -163,9 +163,8 @@ func TestWorkout_ApplyPatch_Intensity(t *testing.T) {
 		assert.Nil(t, w.UpdatedAt(), "updatedAt не должен обновляться")
 	})
 
-	t.Run("установить intensity", func(t *testing.T) {
-		w := newTestWorkout(t)
-		require.Nil(t, w.UpdatedAt()) // до патча — nil
+	t.Run("установить интенсивность завершённой тренировки", func(t *testing.T) {
+		w := newWorkoutInStatus(t, StatusCompleted, nil, nil)
 		i, _ := NewIntensity(7)
 
 		err := w.ApplyPatch(NewWorkoutPatch(nil, nullableIntensitySet(&i)))
@@ -176,15 +175,24 @@ func TestWorkout_ApplyPatch_Intensity(t *testing.T) {
 		require.NotNil(t, w.UpdatedAt()) // после патча — non-nil
 	})
 
-	t.Run("сбросить intensity в nil", func(t *testing.T) {
+	t.Run("сбросить интенсивность завершённой тренировки", func(t *testing.T) {
 		i, _ := NewIntensity(7)
-		w := newTestWorkout(t)
+		w := newWorkoutInStatus(t, StatusCompleted, nil, nil)
 		require.NoError(t, w.ApplyPatch(NewWorkoutPatch(nil, nullableIntensitySet(&i))))
 
 		err := w.ApplyPatch(NewWorkoutPatch(nil, nullableIntensityClear()))
 		require.NoError(t, err)
 
 		assert.Nil(t, w.Intensity())
+	})
+
+	t.Run("сброс интенсивности до завершения запрещён", func(t *testing.T) {
+		w := newTestWorkout(t)
+
+		err := w.ApplyPatch(NewWorkoutPatch(nil, nullableIntensityClear()))
+
+		require.ErrorIs(t, err, ErrCannotChangeWorkoutIntensity)
+		assert.Nil(t, w.UpdatedAt())
 	})
 }
 
@@ -320,17 +328,31 @@ func TestWorkout_ApplyPatch_Atomicity(t *testing.T) {
 		assert.Equal(t, beforeUpdatedAt, w.UpdatedAt())
 	})
 
-	t.Run("валидный status + intensity — оба применяются", func(t *testing.T) {
+	t.Run("завершение и установка интенсивности применяются вместе", func(t *testing.T) {
+		started := time.Now().UTC()
+		w := newWorkoutInStatus(t, StatusInProgress, &started, nil)
+		i, _ := NewIntensity(8)
+		next := StatusCompleted
+
+		err := w.ApplyPatch(NewWorkoutPatch(&next, nullableIntensitySet(&i)))
+		require.NoError(t, err)
+
+		assert.Equal(t, StatusCompleted, w.Status())
+		require.NotNil(t, w.Intensity())
+		assert.Equal(t, 8, w.Intensity().Int())
+	})
+
+	t.Run("запрещённая интенсивность отклоняет допустимый переход", func(t *testing.T) {
 		w := newTestWorkout(t)
 		i, _ := NewIntensity(8)
 		next := StatusInProgress
 
 		err := w.ApplyPatch(NewWorkoutPatch(&next, nullableIntensitySet(&i)))
-		require.NoError(t, err)
 
-		assert.Equal(t, StatusInProgress, w.Status())
-		require.NotNil(t, w.Intensity())
-		assert.Equal(t, 8, w.Intensity().Int())
+		require.ErrorIs(t, err, ErrCannotChangeWorkoutIntensity)
+		assert.Equal(t, StatusPlanned, w.Status())
+		assert.Nil(t, w.Intensity())
+		assert.Nil(t, w.UpdatedAt())
 	})
 }
 
