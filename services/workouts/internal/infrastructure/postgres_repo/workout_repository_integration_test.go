@@ -154,21 +154,24 @@ func runWorkoutRepositoryTests(t *testing.T, repo *WorkoutRepository) {
 
 		intensity, err := domain.NewIntensity(8)
 		require.NoError(t, err)
-		status := domain.StatusInProgress
+		inProgress := domain.StatusInProgress
+		require.NoError(t, created.ApplyPatch(domain.NewWorkoutPatch(&inProgress, nullableIntensityNone())))
+		completed := domain.StatusCompleted
 		require.NoError(t, created.ApplyPatch(domain.NewWorkoutPatch(
-			&status,
+			&completed,
 			nullableIntensitySet(&intensity),
 		)))
 
 		updated, err := repo.Update(ctx, created)
 		require.NoError(t, err)
 
-		assert.Equal(t, domain.StatusInProgress, updated.Status())
+		assert.Equal(t, domain.StatusCompleted, updated.Status())
 		require.NotNil(t, updated.Intensity())
 		assert.Equal(t, 8, updated.Intensity().Int())
 		assert.Equal(t, 1, updated.Version(), "version должен инкрементироваться")
 		require.NotNil(t, updated.UpdatedAt())
 		require.NotNil(t, updated.StartedAt(), "переход в in_progress ставит started_at")
+		require.NotNil(t, updated.CompletedAt(), "переход в completed ставит completed_at")
 	})
 
 	t.Run("Update с устаревшей version — ErrConflict", func(t *testing.T) {

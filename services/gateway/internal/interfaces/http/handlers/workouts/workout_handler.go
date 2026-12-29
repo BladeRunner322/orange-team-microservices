@@ -110,7 +110,10 @@ func GetWorkoutHandler(workoutsClient ports.WorkoutsClientInterface) http.Handle
 // PatchWorkoutHandler обновляет переданные поля тренировки.
 //
 // @Summary Обновить тренировку
-// @Description Пропущенные поля сохраняются. status=null сохраняет статус, intensity=null сбрасывает интенсивность. Для завершения тренировки нужно хотя бы одно выполненное упражнение.
+// @Description Пропущенные поля сохраняют прежние значения. status=null сохраняет статус.
+// @Description Интенсивность можно установить, изменить или сбросить через intensity=null, только если итоговый статус тренировки — completed.
+// @Description Один запрос может завершить тренировку и поставить оценку. Для завершения нужно хотя бы одно выполненное упражнение.
+// @Description Если передано intensity и итоговый статус отличается от completed, возвращается 400.
 // @ID patchWorkout
 // @Tags Workouts
 // @Accept json
