@@ -28,7 +28,9 @@ export function HabitHistory({ habitId, date: to, request, suspended, hidden, re
   const [period, setPeriod] = useState<Period>(30)
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<HistoryResult | null>(null)
-  const current = result?.period === period && result.revision === revision && result.to === to ? result : null
+  const selected = result?.period === period && result.to === to ? result : null
+  const current = selected?.revision === revision ? selected : null
+  const calendar = selected?.status === 'ready' ? selected : null
 
   useEffect(() => {
     if (suspended) {
@@ -85,30 +87,27 @@ export function HabitHistory({ habitId, date: to, request, suspended, hidden, re
           ))}
         </div>
       </div>
-      {!current && <p className="habit-history-note" role="status">Загружаем историю…</p>}
+      {!current && !calendar && <p className="habit-history-note" role="status">Загружаем историю…</p>}
       {current?.status === 'error' && (
         <div className="habit-actions habit-message">
           <p className="habit-error" role="alert">{current.message}</p>
           <button className="habit-button" type="button" onClick={retry}>Повторить</button>
         </div>
       )}
-      {current?.status === 'ready' && (
+      {calendar && (
         <>
           <p className="habit-history-note">
-            С <time dateTime={current.from}>{formatDate.format(new Date(current.from))}</time>
-            {' по '}<time dateTime={current.to}>{formatDate.format(new Date(current.to))}</time> (UTC)
+            С <time dateTime={calendar.from}>{formatDate.format(new Date(calendar.from))}</time>
+            {' по '}<time dateTime={calendar.to}>{formatDate.format(new Date(calendar.to))}</time> (UTC)
           </p>
-          {current.dates.length === 0 && (
-            <p className="habit-history-note" role="status">За этот период выполнений нет.</p>
-          )}
-          <HabitCalendar from={current.from} to={current.to} dates={current.dates} />
+          <HabitCalendar from={calendar.from} to={calendar.to} dates={calendar.dates} loading={!current} />
         </>
       )}
     </section>
   )
 }
 
-function HabitCalendar({ from, to, dates }: { from: string; to: string; dates: string[] }) {
+function HabitCalendar({ from, to, dates, loading }: { from: string; to: string; dates: string[]; loading: boolean }) {
   const completed = new Set(dates)
   const months = calendarMonths(from, to)
 
@@ -133,7 +132,13 @@ function HabitCalendar({ from, to, dates }: { from: string; to: string; dates: s
           </tbody>
         </table>
       ))}
-      {completed.size > 0 && <p className="habit-calendar-legend">Выполнено</p>}
+      {loading || completed.size === 0 ? (
+        <p className="habit-calendar-note" role="status">
+          {loading ? 'Загружаем историю…' : 'За этот период выполнений нет.'}
+        </p>
+      ) : (
+        <p className="habit-calendar-note habit-calendar-legend">Выполнено</p>
+      )}
     </div>
   )
 }

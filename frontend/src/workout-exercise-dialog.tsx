@@ -100,8 +100,8 @@ export function WorkoutExerciseDialog({
         }
       }
       if (!signal.aborted) {
-        onChanged(saved)
         close()
+        onChanged(saved)
       }
     } catch (error) {
       if (signal.aborted) return

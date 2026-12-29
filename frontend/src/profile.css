@@ -277,12 +277,16 @@
   background-repeat: no-repeat;
 }
 
-.profile-input > :is(input, select):focus-visible,
-.profile-date-field:has(input:focus-visible) {
+.profile-input > :is(input, select):focus-visible {
   border-color: var(--muted);
 }
 
-.profile-input > :is(input, select):focus-visible,
+.profile-date-field:has(input:focus-visible) {
+  border-color: var(--muted);
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
 .profile-date-field input:focus-visible {
   outline: none;
 }

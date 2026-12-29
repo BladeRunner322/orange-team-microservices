@@ -81,22 +81,37 @@ test('создание, добавление упражнения, заверш�
   await dialog.getByLabel('Длительность (с)').fill('60')
   await dialog.getByRole('button', { name: 'Добавить', exact: true }).click()
   await expect(page.getByRole('heading', { name: exercise.name })).toBeVisible()
+  const exerciseList = page.getByRole('list', { name: 'Список упражнений тренировки' })
+  const exerciseStatus = exerciseList.getByRole('status')
+  const listTop = () => exerciseList.evaluate((list) => list.getBoundingClientRect().top + window.scrollY)
+  const initialListTop = await listTop()
+  const intensity = page.getByRole('form', { name: 'Интенсивность' })
+  await expect(intensity).toHaveCount(0)
   const mark = page.getByRole('button', { name: 'Отметить выполнение' })
   await expect(mark).toHaveCount(0)
   await page.getByRole('button', { name: 'Начать тренировку' }).click()
   const finish = page.getByRole('button', { name: 'Завершить тренировку' })
   await expect(finish).toBeDisabled()
+  expect(await listTop()).toBe(initialListTop)
   await mark.click()
   await expect(finish).toBeEnabled()
   const score = page.getByLabel('Сведения о тренировке')
   await expect(score.getByText('240', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Снять отметку' }).click()
+  await expect(intensity).toHaveCount(0)
+  await expect(exerciseStatus).toHaveText('Выполнено')
+  const unmark = exerciseList.getByRole('button', { name: 'Снять отметку' })
+  await expect(unmark).toHaveText('Снять отметку')
+  await unmark.click()
+  await expect(exerciseStatus).toHaveText('Не выполнено')
   await expect(finish).toBeDisabled()
   await mark.click()
   await finish.click()
   await expect(score.getByText('Завершена', { exact: true })).toBeVisible()
+  await expect(intensity.getByRole('radio')).toHaveCount(10)
+  expect(await listTop()).toBe(initialListTop)
   await expect(page.getByRole('button', { name: 'Добавить упражнение' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Снять отметку' })).toHaveCount(0)
+  await expect(exerciseStatus).toHaveText('Выполнено')
   await nav.getByRole('link', { name: 'Профиль' }).click()
   await expect(profileScore).toHaveText('240')
   expect(statuses).toEqual(['in_progress', 'completed'])
@@ -112,6 +127,7 @@ test('запланированную тренировку можно отмен�
   })
 
   await page.goto(detailURL)
+  await page.getByRole('button', { name: 'Меню тренировки' }).click()
   await page.getByRole('button', { name: 'Отменить тренировку' }).click()
   await expect(page.getByLabel('Сведения о тренировке').getByText('Отменена')).toBeVisible()
   await expect(page.getByRole('group', { name: 'Действия с тренировкой' })).toHaveCount(0)
@@ -142,7 +158,7 @@ for (const rejection of [
 }
 
 test('конфликт интенсивности сохраняет выбор и требует повторного сохранения после загрузки', async ({ page }) => {
-  let current = workout
+  let current = { ...workout, status: 'completed', intensity: 3 as number | null }
   let patches = 0
   let unavailable = false
   await page.route(workoutAPI, (route) => {
@@ -151,33 +167,51 @@ test('конфликт интенсивности сохраняет выбор 
     }
 
     expect(route.request().method()).toBe('PATCH')
-    expect(route.request().postDataJSON()).toEqual({ intensity: 7 })
-    if (++patches === 1) {
-      current = { ...workout, intensity: 4 }
+    const intensity = ++patches === 3 ? null : 7
+    expect(route.request().postDataJSON()).toEqual({ intensity })
+    if (patches === 1) {
+      current = { ...current, intensity: 4 }
       unavailable = true
       return route.fulfill({ status: 409, json: { error: 'conflict: concurrent update' } })
     }
-    current = { ...workout, intensity: 7 }
+    current = { ...current, intensity }
     return route.fulfill({ json: current })
   })
 
   await page.goto(detailURL)
-  await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
-  const form = page.getByRole('form', { name: 'Редактировать тренировку' })
-  const input = form.getByLabel('Интенсивность')
+  const summary = page.getByRole('region', { name: 'Интенсивность' })
+  const edit = summary.getByRole('button', { name: 'Изменить' })
+  const form = page.getByRole('form', { name: 'Интенсивность' })
+  const input = form.getByRole('radio', { name: '7', exact: true })
   const save = form.getByRole('button', { name: 'Сохранить', exact: true })
-  await input.selectOption('7')
+  await expect(summary.getByText('3 из 10')).toBeVisible()
+  await edit.press('Enter')
+  await expect(form.getByRole('radio', { name: '3', exact: true })).toBeFocused()
+  await expect(save).toBeDisabled()
+  await input.press('Space')
   await save.click()
   await expect(form.getByRole('alert')).toContainText('Тренировка изменилась во время сохранения.')
   await expect(save).toBeDisabled()
   unavailable = false
   await page.getByRole('button', { name: 'Обновить данные' }).click()
-  await expect(page.getByText('4 / 10', { exact: true })).toBeVisible()
-  await expect(input).toHaveValue('7')
+  await expect(save).toBeEnabled()
+  await expect(input).toBeChecked()
   expect(patches).toBe(1)
   await save.click()
-  await expect(page.getByText('7 / 10', { exact: true })).toBeVisible()
+  await expect(summary.getByText('7 из 10')).toBeVisible()
+  await expect(edit).toBeFocused()
+  await expect(form).toHaveCount(0)
   expect(patches).toBe(2)
+
+  await page.reload()
+  await expect(summary.getByText('7 из 10')).toBeVisible()
+  await edit.click()
+  await expect(input).toBeChecked()
+  await form.getByRole('button', { name: 'Сбросить' }).click()
+  await save.click()
+  await expect(form.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(save).toBeDisabled()
+  expect(patches).toBe(3)
 })
 
 test('после отказа Gateway завершить тренировку перечитываются отметки упражнений', async ({ page }) => {

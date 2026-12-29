@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from './api'
 import type { components } from './gateway-api'
-import { SectionHeader } from './section-header'
 import type { ProtectedRequest } from './session'
-import { formatWorkoutDate, formatWorkoutScore, readWorkout, workoutMutationError, workoutPath, workoutStatusLabels } from './workout-data'
+import { WorkoutActionMenu } from './workout-action-menu'
+import { formatWorkoutScore, readWorkout, workoutMutationError, workoutPath, workoutStatusLabels } from './workout-data'
 import type { Workout } from './workout-data'
 import {
   readWorkoutExercise, readWorkoutExercises, workoutExerciseError, workoutExercisePath, workoutExercisesPath,
 } from './workout-exercise-data'
 import type { WorkoutExercise, WorkoutExercisesResult } from './workout-exercise-data'
 import { WorkoutExercises } from './workout-exercises'
+import { WorkoutIntensity } from './workout-intensity'
 
 type WorkoutPatch = components['schemas']['workouts.PatchWorkoutRequest']
+
+const formatDetailDate = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+})
 
 type WorkoutChange =
   | { kind: 'status'; patch: { status: Exclude<WorkoutPatch['status'], 'planned' | null | undefined> } }
@@ -30,14 +34,13 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
   suspended: boolean
   onSaved: (workout: Workout) => void
 }) {
-  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [issue, setIssue] = useState<{ kind: WorkoutChange['kind']; message: string } | null>(null)
   const [refresh, setRefresh] = useState<{ kind: 'score' | 'workout'; phase: 'pending' | 'error' } | null>(null)
   const [exercises, setExercises] = useState<WorkoutExercisesResult>(null)
   const [exerciseAttempt, setExerciseAttempt] = useState(0)
-  const editorButton = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const loadedExerciseAttempt = useRef<number | null>(null)
   const mutation = useRef<AbortController | null>(null)
   const entries = exercises && 'data' in exercises ? exercises.data : null
   const refreshing = refresh?.phase === 'pending'
@@ -48,11 +51,6 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
   useEffect(() => () => mutation.current?.abort(), [])
 
   useEffect(() => {
-    if (!editing && wasEditing.current) editorButton.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
-
-  useEffect(() => {
     if (refresh?.phase !== 'pending' || suspended) return
 
     const controller = new AbortController()
@@ -60,7 +58,6 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
       if (!controller.signal.aborted) {
         const latest = readWorkout(response)
         onSaved(latest)
-        if (latest.is_deleted) setEditing(false)
         setRefresh(null)
       }
     }).catch(() => {
@@ -71,18 +68,22 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
   }, [detailPath, onSaved, refresh, request, suspended])
 
   useEffect(() => {
-    if (workout.is_deleted || suspended || entries) return
+    if (workout.is_deleted || suspended || loadedExerciseAttempt.current === exerciseAttempt) return
 
     const controller = new AbortController()
     request(exercisesPath, controller.signal).then((response) => {
-      if (!controller.signal.aborted) setExercises({ data: readWorkoutExercises(response) })
+      if (!controller.signal.aborted) {
+        const data = readWorkoutExercises(response)
+        loadedExerciseAttempt.current = exerciseAttempt
+        setExercises({ data })
+      }
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         setExercises({ error: workoutExerciseError(error, 'Не удалось загрузить упражнения тренировки.') })
       }
     })
     return () => controller.abort()
-  }, [entries, exerciseAttempt, exercisesPath, request, suspended, workout.is_deleted])
+  }, [exerciseAttempt, exercisesPath, request, suspended, workout.is_deleted])
 
   function reloadExercises() {
     setExercises(null)
@@ -105,7 +106,7 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
   }
 
   async function save(change: WorkoutChange) {
-    if (blocked || mutation.current) return
+    if (blocked || mutation.current) return false
 
     const controller = new AbortController()
     const { signal } = controller
@@ -126,12 +127,13 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           const saved = readWorkout(response)
           onSaved(saved)
           if (change.kind === 'status' && (saved.status === 'completed' || saved.status === 'cancelled')) {
-            reloadExercises()
+            if (document.activeElement?.closest('.workout-lifecycle')) title.current?.focus()
+            setExerciseAttempt((previous) => previous + 1)
           }
           setRefresh(null)
-          setEditing(false)
         }
       }
+      return !signal.aborted
     } catch (error) {
       if (!signal.aborted) {
         const staleMessage = staleWorkoutMessage(error)
@@ -141,58 +143,45 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           : workoutMutationError(error, 'Не удалось сохранить тренировку. Попробуйте ещё раз.'))
         setIssue({ kind: change.kind, message })
       }
+      return false
     } finally {
       mutation.current = null
       if (!signal.aborted) setSaving(false)
     }
   }
 
-  const date = formatWorkoutDate.format(new Date(workout.created_at))
-  const active = !workout.is_deleted && (workout.status === 'planned' || workout.status === 'in_progress')
+  const planned = workout.status === 'planned'
+  const active = !workout.is_deleted && (planned || workout.status === 'in_progress')
   const hasCompletedExercise = entries?.some((entry) => entry.completed) ?? false
+  const needsCompletion = !planned && !hasCompletedExercise
+  const lifecycleDisabled = blocked || needsCompletion
   return (
     <div className="workouts workout-detail">
       <div className="workout-toolbar">
         <WorkoutBackLink />
-        {!workout.is_deleted && !editing && (
-          <div className="workout-actions">
-            <button ref={editorButton} className="workout-button workout-primary" type="button" disabled={blocked}
-              onClick={() => {
-                setIssue(null)
-                setEditing(true)
-              }}>Редактировать</button>
-            <WorkoutDelete workout={workout} request={request} suspended={suspended} disabled={blocked} />
-          </div>
+        {!workout.is_deleted && (
+          <WorkoutManagement workout={workout} request={request} suspended={suspended} disabled={blocked}
+            onCancelWorkout={active ? () => void save({ kind: 'status', patch: { status: 'cancelled' } }) : undefined} />
         )}
       </div>
-      <SectionHeader title="Тренировка" description={`Создана ${date}`} />
+      <header className="workout-detail-header" aria-label="Сведения о тренировке">
+        <h1 ref={title} tabIndex={-1}>Тренировка</h1>
+        <div className="workout-detail-meta">
+          <time dateTime={workout.created_at}>{formatDetailDate.format(new Date(workout.created_at))}</time>
+          <span className="workout-status workout-status-badge" data-status={workout.status} aria-live="polite">
+            {workoutStatusLabels[workout.status]}
+          </span>
+        </div>
+        <dl className="workout-panel workout-summary">
+          <div>
+            <dt>Очки за тренировку</dt>
+            <dd aria-live="polite">
+              {!refresh ? formatWorkoutScore.format(workout.workout_score) : refreshing ? 'Обновляем…' : 'Недоступны'}
+            </dd>
+          </div>
+        </dl>
+      </header>
       {workout.is_deleted && <p className="workout-panel workout-message" role="status">Тренировка удалена.</p>}
-      {editing && (
-        <WorkoutEditor workout={workout} saving={saving} disabled={blocked}
-          errorMessage={issue?.kind === 'intensity' ? issue.message : undefined}
-          onChange={() => setIssue(null)}
-          onCancel={() => {
-            setEditing(false)
-            setIssue(null)
-          }}
-          onSave={(intensity) => void save({ kind: 'intensity', patch: { intensity } })} />
-      )}
-      <dl className="workout-summary" aria-label="Сведения о тренировке">
-        <div className="workout-panel">
-          <dt>Статус</dt>
-          <dd className="workout-status" data-status={workout.status} aria-live="polite">{workoutStatusLabels[workout.status]}</dd>
-        </div>
-        <div className="workout-panel">
-          <dt>Интенсивность</dt>
-          <dd>{workout.intensity === null ? 'Не задана' : `${workout.intensity} / 10`}</dd>
-        </div>
-        <div className="workout-panel">
-          <dt>Очки за тренировку</dt>
-          <dd aria-live="polite">
-            {!refresh ? formatWorkoutScore.format(workout.workout_score) : refreshing ? 'Обновляем…' : 'Недоступны'}
-          </dd>
-        </div>
-      </dl>
       {(issue?.kind === 'status' || (workout.is_deleted && issue?.kind === 'exercise')) &&
         <p className="workout-error" role="alert">{issue.message}</p>}
       {refresh?.phase === 'error' && (
@@ -200,7 +189,7 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           <p className="workout-error" role="alert">
             {refresh.kind === 'score' ? 'Не удалось обновить очки за тренировку.' : 'Не удалось обновить данные тренировки.'}
           </p>
-          <button className="workout-button" type="button" disabled={suspended || saving || (editing && refresh.kind === 'score')}
+          <button className="workout-button" type="button" disabled={suspended || saving}
             onClick={() => {
               if (refresh.kind === 'workout') reloadWorkoutAndExercises()
               else setRefresh({ kind: 'score', phase: 'pending' })
@@ -209,34 +198,9 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
           </button>
         </div>
       )}
-      {active && (
-        <div className="workout-lifecycle" role="group" aria-label="Действия с тренировкой">
-          <div className="workout-actions">
-            {workout.status === 'planned' ? (
-              <button className="workout-button workout-primary" type="button" disabled={blocked || editing}
-                onClick={() => void save({ kind: 'status', patch: { status: 'in_progress' } })}>
-                Начать тренировку
-              </button>
-            ) : (
-              <button className="workout-button workout-primary" type="button" disabled={blocked || editing || !hasCompletedExercise}
-                aria-describedby={entries && !hasCompletedExercise ? 'workout-completion-hint' : undefined}
-                onClick={() => void save({ kind: 'status', patch: { status: 'completed' } })}>
-                Завершить тренировку
-              </button>
-            )}
-            <button className="workout-button workout-danger" type="button" disabled={blocked || editing}
-              onClick={() => void save({ kind: 'status', patch: { status: 'cancelled' } })}>
-              Отменить тренировку
-            </button>
-          </div>
-          {workout.status === 'in_progress' && entries && !hasCompletedExercise && (
-            <p id="workout-completion-hint" className="workout-exercise-note">Отметьте хотя бы одно упражнение, чтобы завершить тренировку.</p>
-          )}
-        </div>
-      )}
       {!workout.is_deleted && (
         <WorkoutExercises workout={workout} result={exercises} request={request} suspended={suspended}
-          disabled={editing || blocked} mutationError={issue?.kind === 'exercise' ? issue.message : undefined}
+          disabled={blocked} mutationError={issue?.kind === 'exercise' ? issue.message : undefined}
           onRetry={reloadExercises} onCompletion={(entry) => void save({ kind: 'exercise', entry })}
           onEditConflict={() => {
             setIssue({
@@ -249,6 +213,26 @@ export function WorkoutDetail({ workout, request, suspended, onSaved }: {
             setIssue(null)
             onExerciseChanged(id, saved)
           }} />
+      )}
+      {active && (
+        <div className="workout-lifecycle" role="group" aria-label="Действия с тренировкой">
+          <button className="workout-button workout-primary" type="button" aria-disabled={lifecycleDisabled}
+            aria-describedby={entries && needsCompletion ? 'workout-completion-hint' : undefined}
+            onClick={() => {
+              if (!lifecycleDisabled) void save({ kind: 'status', patch: { status: planned ? 'in_progress' : 'completed' } })
+            }}>
+            {planned ? 'Начать тренировку' : 'Завершить тренировку'}
+          </button>
+          {entries && needsCompletion && (
+            <p id="workout-completion-hint" className="workout-exercise-note">Отметьте хотя бы одно упражнение, чтобы завершить тренировку.</p>
+          )}
+        </div>
+      )}
+      {!workout.is_deleted && workout.status === 'completed' && (
+        <WorkoutIntensity intensity={workout.intensity} saving={saving} disabled={blocked}
+          errorMessage={issue?.kind === 'intensity' ? issue.message : undefined}
+          onChange={() => setIssue(null)}
+          onSave={(intensity) => save({ kind: 'intensity', patch: { intensity } })} />
       )}
     </div>
   )
@@ -267,59 +251,12 @@ function staleWorkoutMessage(error: unknown): string | undefined {
   }
 }
 
-const intensities = Array.from({ length: 10 }, (_, index) => index + 1)
-
-function WorkoutEditor({ workout, saving, disabled, errorMessage, onChange, onCancel, onSave }: {
-  workout: Workout
-  saving: boolean
-  disabled: boolean
-  errorMessage?: string
-  onChange: () => void
-  onCancel: () => void
-  onSave: (intensity: number | null) => void
-}) {
-  const [intensity, setIntensity] = useState(workout.intensity)
-  const intensityInput = useRef<HTMLSelectElement>(null)
-  const changed = intensity !== workout.intensity
-
-  useEffect(() => {
-    intensityInput.current?.focus()
-  }, [])
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!disabled && changed) onSave(intensity)
-  }
-
-  return (
-    <form className="workout-panel workout-editor" aria-labelledby="workout-editor-title" onSubmit={submit}>
-      <h2 id="workout-editor-title">Редактировать тренировку</h2>
-      <label>
-        Интенсивность
-        <select ref={intensityInput} value={intensity ?? ''} disabled={disabled} onChange={(event) => {
-          setIntensity(event.target.value === '' ? null : Number(event.target.value))
-          onChange()
-        }}>
-          <option value="">Не задана</option>
-          {intensities.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
-      </label>
-      {errorMessage && <p className="workout-error" role="alert">{errorMessage}</p>}
-      <div className="workout-actions">
-        <button className="workout-button workout-primary" type="submit" disabled={disabled || !changed}>
-          {saving ? 'Сохраняем…' : 'Сохранить'}
-        </button>
-        <button className="workout-button" type="button" onClick={onCancel} disabled={saving}>Отмена</button>
-      </div>
-    </form>
-  )
-}
-
-function WorkoutDelete({ workout, request, suspended, disabled }: {
+function WorkoutManagement({ workout, request, suspended, disabled, onCancelWorkout }: {
   workout: Workout
   request: ProtectedRequest
   suspended: boolean
   disabled: boolean
+  onCancelWorkout?: () => void
 }) {
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -359,11 +296,21 @@ function WorkoutDelete({ workout, request, suspended, disabled }: {
 
   return (
     <>
-      <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" disabled={suspended || disabled}
-        onClick={() => {
-          setErrorMessage('')
-          dialog.current?.showModal()
-        }}>Удалить тренировку</button>
+      <WorkoutActionMenu label="Меню тренировки" disabled={suspended || disabled}>
+        {(close) => <>
+          {onCancelWorkout && (
+            <button className="workout-button" type="button" onClick={() => {
+              close()
+              onCancelWorkout()
+            }}>Отменить тренировку</button>
+          )}
+          <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" onClick={() => {
+            close()
+            setErrorMessage('')
+            dialog.current?.showModal()
+          }}>Удалить тренировку</button>
+        </>}
+      </WorkoutActionMenu>
       <dialog ref={dialog} className="workout-panel workout-dialog" aria-labelledby="workout-delete-title"
         aria-describedby="workout-delete-description" onCancel={(event) => {
           if (pendingRequest.current) event.preventDefault()

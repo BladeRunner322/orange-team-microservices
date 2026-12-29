@@ -57,7 +57,11 @@ function WorkoutScreen({ workoutId, request, suspended }: WorkoutsProps & { work
   return (
     <div className="workouts">
       {workoutId && <WorkoutBackLink />}
-      <SectionHeader title={workoutId ? 'Тренировка' : 'Тренировки'} />
+      {workoutId ? (
+        <SectionHeader title="Тренировка" />
+      ) : (
+        <SectionHeader title="Тренировки" description="Дневник тренировок" />
+      )}
       {!result && (
         <p className="workout-panel workout-message" role="status">
           {workoutId ? 'Загружаем тренировку…' : 'Загружаем тренировки…'}

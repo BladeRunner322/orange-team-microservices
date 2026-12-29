@@ -67,41 +67,6 @@
   font-weight: 800;
 }
 
-.ranking-podium {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.ranking-leader {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.625rem;
-  border: 1px solid var(--line);
-  border-radius: 0.81rem;
-  padding: 1rem;
-  background: var(--surface);
-}
-
-.ranking-leader:first-child {
-  border-color: #85513f;
-  background: linear-gradient(140deg, #382720, var(--surface));
-}
-
-.ranking-leader-place {
-  grid-column: 1 / -1;
-  color: #ffac8a;
-  font-size: 0.83rem;
-  font-weight: 750;
-}
-
-.ranking-leader-person {
-  display: grid;
-  overflow-wrap: anywhere;
-}
-
 .ranking-points {
   color: #ffc1ab;
   font-weight: 800;
@@ -134,6 +99,22 @@
 
 .ranking-table tbody td:first-child {
   width: 18%;
+  box-shadow: inset 3px 0 var(--rank-accent, transparent);
+}
+
+.ranking-table tr[data-rank='1'] {
+  --rank-accent: #ecc465;
+  background: #30291f;
+}
+
+.ranking-table tr[data-rank='2'] {
+  --rank-accent: #a9b5c3;
+  background: #242a32;
+}
+
+.ranking-table tr[data-rank='3'] {
+  --rank-accent: #d89060;
+  background: #302522;
 }
 
 .ranking-place,
@@ -150,17 +131,23 @@
   font-weight: 750;
 }
 
-.ranking-table tbody tr:first-child .ranking-place {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-}
-
 .ranking-participant {
   display: flex;
   align-items: center;
   gap: 0.7rem;
   font-size: 0.87rem;
   overflow-wrap: anywhere;
+}
+
+.ranking-you {
+  display: inline-block;
+  margin-inline-start: 0.2rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 
 .ranking-avatar {
@@ -204,20 +191,6 @@
 
 .ranking-retry:hover {
   background: var(--surface-hover);
-}
-
-@media (max-width: 650px) {
-  .ranking-podium {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
-    gap: 0.38rem;
-  }
-
-  .ranking-leader {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.32rem;
-    padding: 0.625rem;
-    font-size: 0.83rem;
-  }
 }
 
 @media (max-width: 480px) {

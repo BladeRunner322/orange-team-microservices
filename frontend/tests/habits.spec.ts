@@ -194,11 +194,14 @@ test('отметка и её отмена показывают статус из
   let completed = false
   let description = habit.description
   let pauseNextRead = false
+  let pauseNextHistory = false
   const calls: string[] = []
   let releasePost!: () => void
   let releaseRead!: () => void
+  let releaseHistory!: () => void
   const postReply = new Promise<void>((resolve) => { releasePost = resolve })
   const readReply = new Promise<void>((resolve) => { releaseRead = resolve })
+  const historyReply = new Promise<void>((resolve) => { releaseHistory = resolve })
 
   await page.route('**/api/habits', (route) => route.fulfill({
     json: [{ ...habit, description, completed_today: completed, streak: completed ? 1 : 0 }],
@@ -219,7 +222,13 @@ test('отметка и её отмена показывают статус из
     }
     await route.fulfill({ json: { ...habit, description, completed_today: completed, streak: completed ? 1 : 0 } })
   })
-  await page.route(historyAPI, (route) => route.fulfill({ json: completed ? [completionOn(today)] : [] }))
+  await page.route(historyAPI, async (route) => {
+    if (pauseNextHistory) {
+      pauseNextHistory = false
+      await historyReply
+    }
+    await route.fulfill({ json: completed ? [completionOn(today)] : [] })
+  })
   await page.route(`${habitAPI}/complete`, async (route) => {
     const request = route.request()
     expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
@@ -228,6 +237,7 @@ test('отметка и её отмена показывают статус из
     if (request.method() === 'POST') {
       await postReply
       pauseNextRead = true
+      pauseNextHistory = true
     } else {
       expect(request.method()).toBe('DELETE')
     }
@@ -245,7 +255,13 @@ test('отметка и её отмена показывают статус из
   const dates = history.locator('time[data-completed]')
   const week = history.getByRole('button', { name: '7 дней' })
   await week.click()
-  await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
+  const historyStatus = history.getByRole('status')
+  const calendar = history.getByRole('table').first()
+  await expect(historyStatus).toHaveText('За этот период выполнений нет.')
+  const calendarTop = () => calendar.evaluate((table) => table.getBoundingClientRect().top + window.scrollY)
+  const initialTop = await calendarTop()
+  const calendarBox = (await calendar.boundingBox())!
+  expect((await historyStatus.boundingBox())!.y).toBeGreaterThanOrEqual(calendarBox.y + calendarBox.height)
   const status = completion.getByRole('status')
   const mark = completion.getByRole('button', { name: 'Отметить выполнение' })
   await expect(status).toHaveText('Не выполнено')
@@ -257,10 +273,14 @@ test('отметка и её отмена показывают статус из
   releasePost()
   await expect.poll(() => calls).toEqual(['POST', 'GET'])
   await expect(status).toHaveText('Не выполнено')
+  await expect(historyStatus).toHaveText('Загружаем историю…')
+  expect(await calendarTop()).toBe(initialTop)
+  releaseHistory()
   releaseRead()
   await expect(status).toHaveText('Выполнено')
   await expect(week).toHaveAttribute('aria-pressed', 'true')
   await expect(dates).toHaveAttribute('datetime', today)
+  expect(await calendarTop()).toBe(initialTop)
   await expect(streak.getByText('1 день', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Редактировать' }).click()
@@ -276,10 +296,12 @@ test('отметка и её отмена показывают статус из
   await back.click()
   await expect(card).toHaveAccessibleDescription('Сегодня выполнено Серия 1 день')
   await card.click()
+  await week.click()
   await expect(dates).toHaveAttribute('datetime', today)
   await completion.getByRole('button', { name: 'Отменить отметку' }).click()
   await expect(status).toHaveText('Не выполнено')
   await expect(history.getByRole('status')).toHaveText('За этот период выполнений нет.')
+  expect(await calendarTop()).toBe(initialTop)
   await expect(dates).toHaveCount(0)
   await expect(streak.getByText('0 дней', { exact: true })).toBeVisible()
   await expect(mark).toBeEnabled()
@@ -329,7 +351,7 @@ test('после полуночи UTC первое нажатие перечит
   await cancel.click()
   await expect(status).toHaveText('Не выполнено')
   await expect(completion.getByRole('heading')).toHaveText('Сегодня, 24 декабря')
-  await expect(status.locator('svg')).toHaveCount(0)
+  await expect(status.locator('svg path')).toHaveCount(0)
   await expect.poll(() => historyEndDates).toContain(nextDay)
   await expect(mark).toBeDisabled()
   expect(mutations).toEqual([])
