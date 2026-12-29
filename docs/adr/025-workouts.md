@@ -341,7 +341,8 @@ message PatchWorkoutRequest {
 ### 9. Валидация
 
 - `status` — только `planned`, `in_progress`, `completed`, `cancelled`. Переходы — по state machine в `domain/workout.go`.
-- `intensity` — 1–10 или NULL.
+- `intensity` — необязательная оценка от 1 до 10. Установить, изменить или сбросить её в `null` можно только тогда, когда итоговый статус тренировки после `PATCH` — `completed`. Если поле пропущено, прежняя оценка сохраняется.
+- Один `PATCH` может завершить тренировку и сразу установить интенсивность, если переход в `completed` допустим. Если запрос передаёт `intensity`, а итоговый статус отличается от `completed`, Gateway возвращает `400 Bad Request`.
 - `exercise_id` — **immutable** после создания `workout_exercise`. Менять упражнение нельзя — только `DeleteWorkoutExercise` + `CreateWorkoutExercise`. В `PatchWorkoutExerciseRequest` поля `exercise_id` нет (аналог `type` в ADR-008).
 - `weight` — обязателен для weight-типа, NULL для duration-типа. **Допустимый диапазон: 1–1000** (кг). `1 ≤ weight ≤ 1000`. Валидация в VO `Weight`.
 - `sets` — обязателен для weight-типа, NULL для duration-типа. **Допустимый диапазон: 1–100**. `1 ≤ sets ≤ 100`. Валидация в VO `Sets`.

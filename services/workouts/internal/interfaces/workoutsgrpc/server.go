@@ -85,6 +85,9 @@ func mapError(err error) error {
 	case errors.Is(err, domain.ErrCannotCompleteEmptyWorkout):
 		return status.Error(codes.FailedPrecondition, "cannot complete workout with no completed exercises")
 
+	case errors.Is(err, domain.ErrCannotChangeWorkoutIntensity):
+		return status.Error(codes.FailedPrecondition, "can only change intensity on a completed workout")
+
 	case errors.Is(err, domain.ErrCannotModifyWorkoutExercise):
 		return status.Error(codes.FailedPrecondition, "cannot modify workout exercise in terminal status")
 

@@ -83,7 +83,7 @@
       }]
     },
     {
-      "name": "4. PATCH /workouts/{id} — установить интенсивность",
+      "name": "4. PATCH /workouts/{id} — установка интенсивности до завершения запрещена",
       "request": {
         "method": "PATCH",
         "header": [
@@ -97,16 +97,16 @@
         "listen": "test",
         "script": {
           "exec": [
-            "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
-            "pm.test('Intensity is 7', function () {",
-            "    pm.expect(pm.response.json()).to.have.property('intensity', 7);",
+            "pm.test('Intensity cannot be set before completion', function () {",
+            "    pm.response.to.have.status(400);",
+            "    pm.expect(pm.response.json()).to.have.property('error', 'can only change intensity on a completed workout');",
             "});"
           ]
         }
       }]
     },
     {
-      "name": "5. PATCH /workouts/{id} — сбросить интенсивность",
+      "name": "5. PATCH /workouts/{id} — сброс интенсивности до завершения запрещён",
       "request": {
         "method": "PATCH",
         "header": [
@@ -120,9 +120,9 @@
         "listen": "test",
         "script": {
           "exec": [
-            "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
-            "pm.test('Intensity is cleared', function () {",
-            "    pm.expect(pm.response.json()).to.have.property('intensity', null);",
+            "pm.test('Intensity cannot be cleared before completion', function () {",
+            "    pm.response.to.have.status(400);",
+            "    pm.expect(pm.response.json()).to.have.property('error', 'can only change intensity on a completed workout');",
             "});"
           ]
         }
@@ -477,14 +477,14 @@
       }]
     },
     {
-      "name": "19. PATCH /workouts/{id} — завершить тренировку",
+      "name": "19. PATCH /workouts/{id} — завершить тренировку с оценкой интенсивности",
       "request": {
         "method": "PATCH",
         "header": [
           { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
           { "key": "Content-Type", "value": "application/json" }
         ],
-        "body": { "mode": "raw", "raw": "{\"status\":\"completed\"}" },
+        "body": { "mode": "raw", "raw": "{\"status\":\"completed\",\"intensity\":7}" },
         "url": {
           "raw": "{{base_url}}/workouts/{{exerciseWorkoutId}}",
           "host": ["{{base_url}}"],
@@ -501,6 +501,7 @@
             "    const workout = pm.response.json();",
             "    pm.expect(workout).to.have.property('id', pm.environment.get('exerciseWorkoutId'));",
             "    pm.expect(workout).to.have.property('status', 'completed');",
+            "    pm.expect(workout).to.have.property('intensity', 7);",
             "    pm.expect(workout.completed_at).to.be.a('string').and.not.be.empty;",
             "    pm.expect(workout.workout_score).to.be.a('number').and.be.above(0);",
             "    pm.environment.set('completedWorkoutScore', workout.workout_score);",
@@ -510,7 +511,33 @@
       }]
     },
     {
-      "name": "20. GET /users/me — балл профиля вырос на балл тренировки",
+      "name": "20. PATCH /workouts/{id} — сбросить интенсивность завершённой тренировки",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"intensity\":null}" },
+        "url": { "raw": "{{base_url}}/workouts/{{exerciseWorkoutId}}", "host": ["{{base_url}}"], "path": ["workouts", "{{exerciseWorkoutId}}"] }
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Intensity is cleared after completion', function () {",
+            "    pm.response.to.have.status(200);",
+            "    const workout = pm.response.json();",
+            "    pm.expect(workout).to.have.property('status', 'completed');",
+            "    pm.expect(workout).to.have.property('intensity', null);",
+            "    pm.expect(workout).to.have.property('workout_score', Number(pm.environment.get('completedWorkoutScore')));",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "21. GET /users/me — балл профиля вырос на балл тренировки",
       "request": {
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }],
@@ -535,7 +562,7 @@
       }]
     },
     {
-      "name": "21. DELETE /workouts/{id} — удалить тестовую тренировку",
+      "name": "22. DELETE /workouts/{id} — удалить тестовую тренировку",
       "request": {
         "method": "DELETE",
         "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" }],
@@ -555,7 +582,7 @@
       }]
     },
     {
-      "name": "22. DELETE /exercises/{id} — удалить тестовое упражнение из каталога",
+      "name": "23. DELETE /exercises/{id} — удалить тестовое упражнение из каталога",
       "request": {
         "method": "DELETE",
         "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}", "type": "text" }],
