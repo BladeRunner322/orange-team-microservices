@@ -50,3 +50,18 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+      - name: Run browser tests
+        id: playwright
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npm run test:browser -- --workers=2 --reporter=list,html --trace=retain-on-failure
+
+      - name: Upload Playwright report
+        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: error
