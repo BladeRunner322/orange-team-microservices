@@ -95,7 +95,23 @@ test('вход и перезагрузка сохраняют доступ к з
   await page.goto('/app/profile')
   await expect(page).toHaveURL(/\/app\/login$/)
   await expect(page.getByRole('heading', { name: 'Профиль' })).toHaveCount(0)
-  await signIn(page)
+  await expect(page.getByRole('link', { name: 'Solo Leveling' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Solo Leveling' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  const email = page.getByLabel('Электронная почта')
+  await expect(email).toBeFocused()
+  await expect(email).toHaveCSS('outline-style', 'solid')
+  await email.fill('maria@example.com')
+  await page.keyboard.press('Tab')
+  const password = page.getByLabel('Пароль', { exact: true })
+  await expect(password).toBeFocused()
+  await password.fill('test-password')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Показать' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(password).toBeFocused()
+  await page.keyboard.press('Enter')
 
   await expect(page).toHaveURL(/\/app\/profile$/)
   await expect(page.getByText(fullName, { exact: true })).toBeVisible()
@@ -108,6 +124,42 @@ test('вход и перезагрузка сохраняют доступ к з
   await expect(page.getByRole('region', { name: 'Очки за тренировки' }).getByText('0', { exact: true })).toBeVisible()
   expect(gateway.refreshRequests()).toBe(2)
   expect(gateway.accountRequests()).toBe(2)
+})
+
+test('после перехода по ссылке фокус и прокрутка переходят к новому экрану', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await mockGateway(page)
+  const workout = {
+    status: 'planned', workout_score: 0, intensity: null, is_deleted: false,
+    created_at: '2026-12-10T09:00:00Z',
+  }
+  const workouts = Array.from({ length: 10 }, (_, index) => ({ ...workout, id: `test-workout-${index}` }))
+  const lastId = 'test-workout-9'
+  await page.route('**/api/workouts', (route) => route.fulfill({ json: workouts }))
+  await page.route(`**/api/workouts/${lastId}`, (route) => route.fulfill({ json: { ...workout, id: lastId } }))
+  await page.route(`**/api/workouts/${lastId}/exercises`, (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/exercises', (route) => route.fulfill({ json: [] }))
+  await page.goto('/app/login')
+  await signIn(page)
+
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' })
+  await nav.getByRole('link', { name: 'Тренировки' }).press('Enter')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Тренировки', level: 1 })).toBeVisible()
+  await expect(main).toBeFocused()
+  const create = main.getByRole('button', { name: 'Создать тренировку' })
+  await expect(create).toBeEnabled()
+  await page.keyboard.press('Tab')
+  await expect(create).toBeFocused()
+
+  const lastWorkout = main.locator(`a[href="/app/workouts/${lastId}"]`)
+  await lastWorkout.focus()
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(`/app/workouts/${lastId}`)
+  await expect(main.getByRole('heading', { name: 'Тренировка', level: 1 })).toBeInViewport()
+  await expect(main).toBeFocused()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
 test('после истечения сессии открывается вход', async ({ page }) => {

@@ -192,17 +192,18 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
         <div className="habit-overview">
           {habit.is_deleted && <p className="habit-panel habit-message" role="status">Привычка удалена.</p>}
           {!habit.is_deleted && (
-            <section className="habit-panel habit-summary" aria-labelledby="habit-completion-title">
+            <section className="habit-panel habit-summary" aria-labelledby="habit-completion-title"
+              data-completed={habit.completed_today}>
               <h2 id="habit-completion-title">
                 Сегодня, <time dateTime={detail.date} title="Дата по UTC">{formatHabitDate.format(new Date(detail.date))}</time>
               </h2>
               <p className="habit-status" role="status">
-                {habit.completed_today && (
-                  <svg className="habit-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  {habit.completed_today && (
                     <path d="m8.5 12 2.4 2.4 4.7-5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
+                  )}
+                </svg>
                 {habit.completed_today ? 'Выполнено' : 'Не выполнено'}
               </p>
               {completion?.status === 'error' && <p className="habit-error" role="alert">{completion.message}</p>}
@@ -215,6 +216,14 @@ function HabitScreen({ habitId, request, suspended }: HabitsProps & { habitId?: 
                 ) : (
                   <button className="habit-button habit-summary-action" type="button" disabled={updatingCompletion}
                     onClick={() => void updateCompletion(habit.completed_today ? 'DELETE' : 'POST')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      {habit.completed_today ? (
+                        <path d="m9 14-5-5 5-5M4 9h10a5 5 0 1 1 0 10h-3" />
+                      ) : (
+                        <path d="m5 12 4 4L19 6" />
+                      )}
+                    </svg>
                     {habit.completed_today ? 'Отменить отметку' : 'Отметить выполнение'}
                   </button>
                 )}

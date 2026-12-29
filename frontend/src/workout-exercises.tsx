@@ -1,14 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { exercisePath, exerciseTypeLabels, readExercise, readExercises } from './exercise-data'
 import type { Exercise } from './exercise-data'
 import type { ProtectedRequest } from './session'
+import { WorkoutActionMenu } from './workout-action-menu'
 import type { Workout } from './workout-data'
 import { WorkoutExerciseDialog } from './workout-exercise-dialog'
 import type { ExerciseAction } from './workout-exercise-dialog'
-import { fieldsByType, parameterFields } from './workout-exercise-data'
-import type { WorkoutExercise, WorkoutExercisesResult } from './workout-exercise-data'
+import { fieldsByType } from './workout-exercise-data'
+import type { ExerciseParameter, WorkoutExercise, WorkoutExercisesResult } from './workout-exercise-data'
 
 type LoadResult<T> = { data: T } | { error: string } | null
+
+const pluralRules = new Intl.PluralRules('ru-RU')
+const parameterUnits: Record<ExerciseParameter, Partial<Record<Intl.LDMLPluralRule, string>>> = {
+  weight: { other: 'кг' },
+  sets: { one: 'подход', few: 'подхода', other: 'подходов' },
+  reps: { one: 'повторение', few: 'повторения', other: 'повторений' },
+  duration: { one: 'секунда', few: 'секунды', other: 'секунд' },
+}
 
 export function WorkoutExercises({
   workout, result, request, suspended, disabled, mutationError, onRetry, onCompletion, onChanged, onEditConflict,
@@ -28,9 +37,11 @@ export function WorkoutExercises({
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [unlisted, setUnlisted] = useState<Map<string, Exercise | null>>(() => new Map())
   const [action, setAction] = useState<ExerciseAction | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const entries = result && 'data' in result ? result.data : null
   const catalogEntries = catalog && 'data' in catalog ? catalog.data : null
   const canModify = workout.status === 'planned' || workout.status === 'in_progress'
+  const actionsDisabled = disabled || suspended
 
   useEffect(() => {
     if (suspended || catalogEntries) return
@@ -75,12 +86,12 @@ export function WorkoutExercises({
 
   return (
     <section className="workout-exercises" aria-labelledby="workout-exercises-title">
-      <div className="workout-toolbar">
-        <h2 id="workout-exercises-title">Упражнения тренировки</h2>
+      <div className="workout-toolbar workout-exercise-heading">
+        <h2 ref={heading} id="workout-exercises-title" tabIndex={-1}>Упражнения</h2>
         {canModify && entries && (
-          <button className="workout-button workout-primary" type="button" aria-haspopup="dialog"
-            disabled={disabled || suspended} onClick={() => setAction({ kind: 'add' })}>
-            Добавить упражнение
+          <button className="workout-button workout-outline" type="button" aria-haspopup="dialog"
+            aria-label="Добавить упражнение" disabled={actionsDisabled} onClick={() => setAction({ kind: 'add' })}>
+            <span aria-hidden="true">+</span> Добавить
           </button>
         )}
       </div>
@@ -98,33 +109,53 @@ export function WorkoutExercises({
           {entries.map((entry) => {
             const exercise = catalogById.get(entry.exercise_id) ?? unlisted.get(entry.exercise_id)
             const name = exercise?.name ?? exerciseTypeLabels[entry.type]
+            const canMark = canModify && (workout.status === 'in_progress' || entry.completed)
             return (
               <li key={entry.id} className="workout-panel workout-exercise">
-                <h3>{name}</h3>
-                <p className="workout-exercise-status" data-completed={entry.completed}>{entry.completed ? 'Выполнено' : 'Не выполнено'}</p>
-                {exercise?.is_deleted && <p className="workout-exercise-note">Удалено из каталога</p>}
-                <dl className="workout-exercise-values">
-                  {fieldsByType[entry.type].map((field) => (
-                    <div key={field}>
-                      <dt>{parameterFields[field].label}</dt>
-                      <dd>{entry[field]}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {canModify && (
-                  <div className="workout-actions">
-                    {(workout.status === 'in_progress' || entry.completed) && (
-                      <button className="workout-button" type="button" disabled={disabled || suspended}
-                        onClick={() => onCompletion(entry)}>
-                        {entry.completed ? 'Снять отметку' : 'Отметить выполнение'}
-                      </button>
-                    )}
-                    <button className="workout-button" type="button" aria-haspopup="dialog" disabled={disabled || suspended}
-                      onClick={() => setAction({ kind: 'edit', entry, name })}>Изменить</button>
-                    <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" disabled={disabled || suspended}
-                      onClick={() => setAction({ kind: 'delete', entry, name })}>Удалить</button>
-                  </div>
-                )}
+                <div className="workout-exercise-description">
+                  <h3>{name}</h3>
+                  <p className="workout-exercise-values">
+                    {fieldsByType[entry.type].map((field, index) => {
+                      const value = entry[field]!
+                      const units = parameterUnits[field]
+                      return <span key={field}>
+                        {index > 0 && <span aria-hidden="true"> · </span>}
+                        <span>{value}</span>{' '}{units[pluralRules.select(value)] ?? units.other}
+                      </span>
+                    })}
+                  </p>
+                  {exercise?.is_deleted && <p className="workout-exercise-note">Удалено из каталога</p>}
+                </div>
+                <div className="workout-exercise-actions">
+                  {canMark && (
+                    <button className={`workout-button workout-outline${entry.completed ? ' workout-marked' : ''}`}
+                      type="button" aria-disabled={actionsDisabled}
+                      aria-label={entry.completed ? 'Снять отметку' : undefined}
+                      title={entry.completed ? 'Снять отметку' : undefined}
+                      onClick={() => {
+                        if (!actionsDisabled) onCompletion(entry)
+                      }}>
+                      {entry.completed ? <><span aria-hidden="true">✓ </span>Выполнено</> : 'Отметить выполнение'}
+                    </button>
+                  )}
+                  {!canModify && (
+                    <p className="workout-exercise-status" data-completed={entry.completed}>{entry.completed ? 'Выполнено' : 'Не выполнено'}</p>
+                  )}
+                  {canModify && (
+                    <WorkoutActionMenu label={`Меню упражнения «${name}»`} disabled={actionsDisabled}>
+                      {(close) => <>
+                        <button className="workout-button" type="button" aria-haspopup="dialog" onClick={() => {
+                          close()
+                          setAction({ kind: 'edit', entry, name })
+                        }}>Изменить</button>
+                        <button className="workout-button workout-danger" type="button" aria-haspopup="dialog" onClick={() => {
+                          close()
+                          setAction({ kind: 'delete', entry, name })
+                        }}>Удалить</button>
+                      </>}
+                    </WorkoutActionMenu>
+                  )}
+                </div>
               </li>
             )
           })}
@@ -133,8 +164,12 @@ export function WorkoutExercises({
       {canModify && action && (
         <WorkoutExerciseDialog workoutId={workout.id} action={action} catalog={catalogEntries} catalogError={catalog && 'error' in catalog ? catalog.error : null}
           request={request} suspended={suspended} onRetryCatalog={retryCatalog} onClose={() => setAction(null)}
-          onEditConflict={onEditConflict}
+          onEditConflict={() => {
+            heading.current?.focus()
+            onEditConflict()
+          }}
           onChanged={(saved) => {
+            heading.current?.focus()
             if (saved) onChanged(saved.id, saved)
             else if (action.kind === 'delete') onChanged(action.entry.id, null)
           }} />

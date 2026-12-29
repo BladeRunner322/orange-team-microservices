@@ -60,7 +60,11 @@ function readLeaderboard(response: unknown): LeaderboardResponse {
   throw new ApiError('response', 'Invalid leaderboard response')
 }
 
-export function LeaderboardPage({ request, suspended }: { request: ProtectedRequest; suspended: boolean }) {
+export function LeaderboardPage({ request, suspended, userId }: {
+  request: ProtectedRequest
+  suspended: boolean
+  userId: string | null
+}) {
   const [period, setPeriod] = useState<Period>('daily')
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<LeaderboardResult | null>(null)
@@ -140,55 +144,42 @@ export function LeaderboardPage({ request, suspended }: { request: ProtectedRequ
           </div>
         )}
         {ranking && (
-          <>
-            {entries.length > 0 && (
-              <div className="ranking-podium">
-                {entries.slice(0, 3).map(({ rank, user_id, name, score }) => (
-                  <article className="ranking-leader" key={user_id}>
-                    <span className="ranking-leader-place">{rank}-е место</span>
-                    <span className="ranking-avatar" aria-hidden="true">{Array.from(name)[0]}</span>
-                    <div className="ranking-leader-person">
-                      <strong>{name}</strong>
-                      <span className="ranking-points">{formatScore.format(score)}</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-            <div className="ranking-box">
-              {entries.length === 0 ? (
-                <p className="ranking-note" role="status">За этот период пока нет участников.</p>
-              ) : (
-                <table className="ranking-table" aria-labelledby="ranking-title">
-                  <thead>
-                    <tr>
-                      <th scope="col">Место</th>
-                      <th scope="col">Участник</th>
-                      <th scope="col">Очки</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map(({ rank, user_id, name, score }) => (
-                      <tr key={user_id}>
-                        <td><span className="ranking-place">{rank}</span></td>
-                        <th scope="row">
-                          <span className="ranking-participant">
-                            <span className="ranking-avatar" aria-hidden="true">{Array.from(name)[0]}</span>
-                            <span>{name}</span>
+          <div className="ranking-box">
+            {entries.length === 0 ? (
+              <p className="ranking-note" role="status">За этот период пока нет участников.</p>
+            ) : (
+              <table className="ranking-table" aria-labelledby="ranking-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Место</th>
+                    <th scope="col">Участник</th>
+                    <th scope="col">Очки</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map(({ rank, user_id, name, score }) => (
+                    <tr key={user_id} data-rank={rank}>
+                      <td><span className="ranking-place">{rank}</span></td>
+                      <th scope="row">
+                        <span className="ranking-participant">
+                          <span className="ranking-avatar" aria-hidden="true">{Array.from(name)[0]}</span>
+                          <span>
+                            {name}
+                            {user_id === userId && <>{' '}<span className="ranking-you">Вы</span></>}
                           </span>
-                        </th>
-                        <td className="ranking-points">{formatScore.format(score)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              <p className="ranking-note ranking-updated">
-                Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
-                {' UTC'}
-              </p>
-            </div>
-          </>
+                        </span>
+                      </th>
+                      <td className="ranking-points">{formatScore.format(score)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="ranking-note ranking-updated">
+              Обновлено <time dateTime={ranking.updated_at}>{formatTimestamp.format(new Date(ranking.updated_at))}</time>
+              {' UTC'}
+            </p>
+          </div>
         )}
       </section>
     </div>

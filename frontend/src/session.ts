@@ -27,19 +27,23 @@ export function isAccountResponse(response: unknown): response is components['sc
     'full_name' in response && typeof response.full_name === 'string'
 }
 
-export function hasAdminRole(accessToken: string): boolean {
+export function readSessionIdentity(accessToken: string): { userId: string | null; isAdmin: boolean } {
   const [header, payload, signature, extra] = accessToken.split('.')
-  if (!header || !payload || !signature || extra !== undefined) {
-    return false
-  }
+  const anonymousIdentity = { userId: null, isAdmin: false }
+  if (!header || !payload || !signature || extra !== undefined) return anonymousIdentity
 
   try {
-    // Роль из токена нужна для интерфейса. Права на операции проверяет Gateway.
+    // Эти данные нужны для интерфейса. Права на операции проверяет Gateway.
     const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), (byte) => byte.charCodeAt(0))
     const claims: unknown = JSON.parse(new TextDecoder().decode(bytes))
-    return !!claims && typeof claims === 'object' && 'role' in claims && claims.role === 'admin'
+    if (!claims || typeof claims !== 'object') return anonymousIdentity
+
+    return {
+      userId: 'user_id' in claims && typeof claims.user_id === 'string' && claims.user_id !== '' ? claims.user_id : null,
+      isAdmin: 'role' in claims && claims.role === 'admin',
+    }
   } catch {
-    return false
+    return anonymousIdentity
   }
 }
 

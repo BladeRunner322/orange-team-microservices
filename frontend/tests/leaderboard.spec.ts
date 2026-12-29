@@ -37,9 +37,7 @@ test('дневной рейтинг показывает место, имя, о�
   await page.goto('/app/leaderboard')
 
   await expect(page.getByRole('button', { name: 'День' })).toHaveAttribute('aria-pressed', 'true')
-  const leader = page.getByRole('article').filter({ hasText: 'Мария Иванова' })
-  await expect(leader.getByText('1-е место')).toBeVisible()
-  await expect(leader.getByText(new Intl.NumberFormat('ru-RU').format(1011))).toBeVisible()
+  await expect(page.getByText('Мария Иванова', { exact: true })).toHaveCount(1)
   const table = page.getByRole('table', { name: 'Таблица лидеров' })
   const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Мария Иванова' }) })
   await expect(row.getByRole('rowheader')).toHaveAccessibleName('Мария Иванова')
@@ -49,6 +47,37 @@ test('дневной рейтинг показывает место, имя, о�
   await expect(times.nth(0)).toHaveAttribute('datetime', daily.period_start)
   await expect(times.nth(1)).toHaveAttribute('datetime', daily.period_end)
   await expect(times.nth(2)).toHaveAttribute('datetime', daily.updated_at)
+})
+
+test('выделяет первые три места и отмечает текущий аккаунт по идентификатору', async ({ page }) => {
+  const ownEntry = daily.entries[0]
+  const payload = Buffer.from(JSON.stringify({ user_id: ownEntry.user_id, role: 'user' })).toString('base64url')
+  await page.route('**/api/refresh', (route) => route.fulfill({ json: { access_token: `test-header.${payload}.test-signature` } }))
+  await page.route('**/api/leaderboard/daily', (route) => route.fulfill({ json: daily }))
+  await page.route('**/api/leaderboard/monthly', (route) => route.fulfill({ json: {
+    ...monthly,
+    entries: [
+      { ...ownEntry, user_id: 'other-user', score: 2000 },
+      { rank: 2, user_id: 'second-user', full_name: 'Иван Петров', score: 1750 },
+      { rank: 3, user_id: 'third-user', full_name: 'Анна Смирнова', score: 1200 },
+      { ...ownEntry, rank: 4 },
+    ],
+  } }))
+
+  await page.goto('/app/leaderboard')
+  const table = page.getByRole('table', { name: 'Таблица лидеров' })
+  const ownRow = table.getByRole('row').filter({ has: page.getByText('Вы', { exact: true }) })
+  await expect(ownRow).toHaveAttribute('data-rank', '1')
+  await expect(ownRow.getByRole('rowheader')).toHaveAccessibleName('Мария Иванова Вы')
+
+  await page.getByRole('button', { name: 'Месяц' }).click()
+  await expect(ownRow).toHaveAttribute('data-rank', '4')
+  await expect(table.getByText('Вы', { exact: true })).toHaveCount(1)
+  for (const [rank, color] of [[1, 'rgb(48, 41, 31)'], [2, 'rgb(36, 42, 50)'], [3, 'rgb(48, 37, 34)']] as const) {
+    await expect(table.locator(`tr[data-rank="${rank}"]`)).toHaveCSS('background-color', color)
+  }
+  await expect(ownRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
 })
 
 test('рейтинг показывает «Участник», если Gateway не прислал имя', async ({ page }) => {
@@ -61,7 +90,6 @@ test('рейтинг показывает «Участник», если Gateway
 
   await page.goto('/app/leaderboard')
 
-  await expect(page.getByRole('article').getByText('Участник', { exact: true })).toBeVisible()
   await expect(page.getByRole('rowheader', { name: 'Участник' })).toBeVisible()
 })
 

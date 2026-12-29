@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/workouts/*/exercises', (route) => route.fulfill({ json: [] }))
 })
 
-test('создание без тела, открытие из списка, установка и сброс интенсивности', async ({ page }) => {
+test('создание без тела и открытие тренировки из списка', async ({ page }) => {
   let saved: typeof workout | undefined
   const calls: string[] = []
   await page.route('**/api/users/me', (route) => {
@@ -55,12 +55,7 @@ test('создание без тела, открытие из списка, ус
   await page.route(detailAPI, (route) => {
     const request = route.request()
     expect(request.headers().authorization).toBe(`Bearer ${accessToken}`)
-    if (request.method() === 'GET') return route.fulfill({ json: saved })
-
-    expect(request.method()).toBe('PATCH')
-    const intensity = saved?.intensity === null ? 7 : null
-    expect(request.postDataJSON()).toEqual({ intensity })
-    saved = { ...workout, intensity }
+    expect(request.method()).toBe('GET')
     return route.fulfill({ json: saved })
   })
 
@@ -74,23 +69,14 @@ test('создание без тела, открытие из списка, ус
   await page.getByRole('link', { name: 'К списку тренировок' }).click()
   await page.getByRole('list', { name: 'Список тренировок' }).getByRole('link').click()
   await expect(page).toHaveURL(detailURL)
-  const edit = page.getByRole('button', { name: 'Редактировать' })
-  const form = page.getByRole('form', { name: 'Редактировать тренировку' })
-  const intensity = form.getByLabel('Интенсивность')
-  const save = form.getByRole('button', { name: 'Сохранить' })
-  await edit.click()
-  await expect(intensity).toBeFocused()
-  await expect(save).toBeDisabled()
-  await intensity.selectOption('7')
-  await save.click()
-  await expect(page.getByText('7 / 10', { exact: true })).toBeVisible()
-  await expect(edit).toBeFocused()
-
-  await edit.click()
-  await intensity.selectOption('')
-  await save.click()
-  await expect(form).toHaveCount(0)
-  await expect(page.getByText('Не задана', { exact: true })).toBeVisible()
+  const menu = page.getByRole('button', { name: 'Меню тренировки' })
+  await expect(page.getByRole('form', { name: 'Интенсивность' })).toHaveCount(0)
+  await menu.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Отменить тренировку' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('при ошибке проверки и незаполненном профиле создание не отправляется', async ({ page }) => {
@@ -134,7 +120,9 @@ test('удаление на телефоне требует подтвержде
   })
 
   await page.goto(detailURL)
+  const menu = page.getByRole('button', { name: 'Меню тренировки' })
   const remove = page.getByRole('button', { name: 'Удалить тренировку' })
+  await menu.click()
   await remove.click()
   const dialog = page.getByRole('dialog', { name: 'Удалить тренировку?' })
   const cancel = dialog.getByRole('button', { name: 'Отмена' })
@@ -142,9 +130,10 @@ test('удаление на телефоне требует подтвержде
   await expect(dialog.getByText(/очки перестанут учитываться/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await cancel.click()
-  await expect(remove).toBeFocused()
+  await expect(menu).toBeFocused()
   expect(deletes).toBe(0)
 
+  await menu.click()
   await remove.click()
   const confirm = dialog.getByRole('button', { name: 'Удалить', exact: true })
   await confirm.click()
@@ -169,6 +158,7 @@ test('после 503 загрузку можно повторить, удалё�
   await expect(page.getByRole('status')).toHaveText('Тренировка удалена.')
   await expect(page.getByRole('button', { name: 'Редактировать' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Удалить тренировку' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Меню тренировки' })).toHaveCount(0)
 })
 
 test('карточка повторно загружается с обновлённым токеном после 401', async ({ page }) => {

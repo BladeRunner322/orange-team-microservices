@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ApiError, requestJSON } from './api'
 import { AuthPage } from './auth'
@@ -7,7 +7,7 @@ import { ExercisesPage } from './exercises'
 import { HabitsPage } from './habits'
 import { LeaderboardPage } from './leaderboard'
 import { ProfilePage } from './profile'
-import { hasAdminRole, isAccountResponse, logout, refreshAccessToken } from './session'
+import { isAccountResponse, logout, readSessionIdentity, refreshAccessToken } from './session'
 import type { ProtectedRequest } from './session'
 import { WorkoutsPage } from './workouts'
 import './app.css'
@@ -34,6 +34,7 @@ function usesMobileLayout() {
 type Account = {
   fullName: string | null
   isAdmin: boolean
+  userId: string | null
 }
 
 type ActiveSession = {
@@ -65,6 +66,17 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
   const accountName = account.fullName ?? 'Аккаунт'
   const isMobile = useSyncExternalStore(subscribeToMobileLayout, usesMobileLayout)
   const accountBlock = <AppAccount name={accountName} onLogout={onLogout} />
+  const { pathname } = useLocation()
+  const previousPath = useRef(pathname)
+  const main = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    if (previousPath.current === pathname) return
+
+    previousPath.current = pathname
+    main.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   return (
     <div className="app-shell">
@@ -85,7 +97,7 @@ function AppLayout({ account, onLogout, recoveryFailed, onRetryRecovery }: {
         {!isMobile && accountBlock}
       </header>
 
-      <main className="app-main">
+      <main ref={main} className="app-main" tabIndex={-1}>
         {recoveryFailed && <SessionRecoveryError onRetry={onRetryRecovery} />}
         <div hidden={recoveryFailed}>
           <Outlet />
@@ -126,6 +138,7 @@ export function App() {
   const restoring = session.status === 'restoring'
   const account = session.status === 'authenticated' ? session.account : null
   const authenticated = account !== null
+  const userId = account?.userId ?? null
   const returnTo = location.state?.returnTo
   const afterLogin = typeof returnTo === 'string' && /^\/(?![/\\])/.test(returnTo)
     ? returnTo
@@ -134,7 +147,7 @@ export function App() {
   const signIn = useCallback((accessToken: string) => {
     activeSession.current = { accessToken }
     setRecoveryFailed(false)
-    setSession({ status: 'authenticated', account: { fullName: null, isAdmin: hasAdminRole(accessToken) } })
+    setSession({ status: 'authenticated', account: { fullName: null, ...readSessionIdentity(accessToken) } })
   }, [])
 
   const recoverSession = useCallback((active: ActiveSession) => {
@@ -147,10 +160,18 @@ export function App() {
       active.refreshFailed = false
       if (accessToken) {
         active.accessToken = accessToken
-        const isAdmin = hasAdminRole(accessToken)
-        setSession((current) => current.status === 'authenticated' && current.account.isAdmin !== isAdmin
-          ? { status: 'authenticated', account: { ...current.account, isAdmin } }
-          : current)
+        const identity = readSessionIdentity(accessToken)
+        setSession((current) => {
+          if (current.status !== 'authenticated') return current
+
+          const sameUser = current.account.userId === identity.userId
+          if (sameUser && current.account.isAdmin === identity.isAdmin) return current
+
+          return {
+            status: 'authenticated',
+            account: { ...identity, fullName: sameUser ? current.account.fullName : null },
+          }
+        })
       } else {
         activeSession.current = null
         setSession({ status: 'anonymous' })
@@ -252,7 +273,7 @@ export function App() {
     })
 
     return () => controller.abort()
-  }, [authenticated, recoveryFailed, requestProtectedJSON])
+  }, [authenticated, recoveryFailed, requestProtectedJSON, userId])
 
   function retryRecovery() {
     if (activeSession.current) {
@@ -306,7 +327,7 @@ export function App() {
       <Route element={account
         ? <AppLayout account={account} onLogout={signOut} recoveryFailed={recoveryFailed} onRetryRecovery={retryRecovery} />
         : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search + location.hash }} />}>
-        <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} />} />
+        <Route path="/leaderboard" element={<LeaderboardPage request={requestProtectedJSON} suspended={recoveryFailed} userId={userId} />} />
         <Route path="/profile" element={<ProfilePage request={requestProtectedJSON} suspended={recoveryFailed} />} />
         <Route path="/exercises/:exerciseId?" element={
           <ExercisesPage request={requestProtectedJSON} suspended={recoveryFailed} isAdmin={account?.isAdmin ?? false} />
