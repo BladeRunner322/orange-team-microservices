@@ -119,11 +119,6 @@
   background: transparent;
 }
 
-.workout-marked {
-  border-color: #698b54;
-  color: #a7d986;
-}
-
 .workout-action-menu {
   position: relative;
   flex: none;
@@ -494,7 +489,7 @@
     margin-inline-start: auto;
   }
 
-  .workout-exercise-actions .workout-outline {
+  .workout-exercise-actions > .workout-button {
     font-size: 0.875rem;
   }
 

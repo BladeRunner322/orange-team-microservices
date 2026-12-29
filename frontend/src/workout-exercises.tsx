@@ -125,23 +125,21 @@ export function WorkoutExercises({
                     })}
                   </p>
                   {exercise?.is_deleted && <p className="workout-exercise-note">Удалено из каталога</p>}
+                  <p className="workout-exercise-status" data-completed={entry.completed} role="status">
+                    {entry.completed ? 'Выполнено' : 'Не выполнено'}
+                  </p>
                 </div>
-                <div className="workout-exercise-actions">
-                  {canMark && (
-                    <button className={`workout-button workout-outline${entry.completed ? ' workout-marked' : ''}`}
-                      type="button" aria-disabled={actionsDisabled}
-                      aria-label={entry.completed ? 'Снять отметку' : undefined}
-                      title={entry.completed ? 'Снять отметку' : undefined}
-                      onClick={() => {
-                        if (!actionsDisabled) onCompletion(entry)
-                      }}>
-                      {entry.completed ? <><span aria-hidden="true">✓ </span>Выполнено</> : 'Отметить выполнение'}
-                    </button>
-                  )}
-                  {!canModify && (
-                    <p className="workout-exercise-status" data-completed={entry.completed}>{entry.completed ? 'Выполнено' : 'Не выполнено'}</p>
-                  )}
-                  {canModify && (
+                {canModify && (
+                  <div className="workout-exercise-actions">
+                    {canMark && (
+                      <button className={entry.completed ? 'workout-button' : 'workout-button workout-outline'}
+                        type="button" aria-disabled={actionsDisabled}
+                        onClick={() => {
+                          if (!actionsDisabled) onCompletion(entry)
+                        }}>
+                        {entry.completed ? 'Снять отметку' : 'Отметить выполнение'}
+                      </button>
+                    )}
                     <WorkoutActionMenu label={`Меню упражнения «${name}»`} disabled={actionsDisabled}>
                       {(close) => <>
                         <button className="workout-button" type="button" aria-haspopup="dialog" onClick={() => {
@@ -154,8 +152,8 @@ export function WorkoutExercises({
                         }}>Удалить</button>
                       </>}
                     </WorkoutActionMenu>
-                  )}
-                </div>
+                  </div>
+                )}
               </li>
             )
           })}
