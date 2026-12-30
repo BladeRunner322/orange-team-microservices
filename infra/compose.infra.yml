@@ -26,8 +26,11 @@ services:
       - "443:443"
     env_file:
       - ../.env
+    environment:
+      DOMAIN: ${DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/dist:/srv/frontend:ro
       - caddy_data:/data
       - caddy_config:/config
 
