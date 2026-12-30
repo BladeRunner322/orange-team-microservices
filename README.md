@@ -9,6 +9,9 @@
   - [Установка Task](#установка-task)
   - [Установка grpcurl](#установка-grpcurl)
 - [Быстрый старт](#быстрый-старт)
+- [Веб-фронтенд](#веб-фронтенд)
+  - [Разработка через Vite](#разработка-через-vite)
+  - [Локальная проверка через Caddy](#локальная-проверка-через-caddy)
 - [Структура проекта](#структура-проекта)
 - [Полная архитектура микросервисного приложения](#полная-архитектура-микросервисного-приложения)
   - [Что реализовано сейчас](#что-реализовано-сейчас)
@@ -35,6 +38,8 @@
 - [HTTPS](#https)
 - [Сетевая безопасность](#сетевая-безопасность)
 - [CI/CD и деплой](#cicd-и-деплой)
+  - [Деплой фронтенда](#деплой-фронтенда)
+  - [Откат фронтенда](#откат-фронтенда)
   - [Выпуск релиза](#выпуск-релиза)
 - [Мониторинг и логирование](#мониторинг-и-логирование)
 - [Бэкапы](#бэкапы)
@@ -53,6 +58,7 @@
 - **Docker Compose** v2.24 или выше (плагин `docker compose`, а не `docker-compose`). Требуется для `COMPOSE_ENV_FILES`.
 - **Task** (для управления задачами)
 - **grpcurl** (для тестирования gRPC)
+- **Node.js 24 и npm** для разработки и сборки фронтенда (версия указана в [frontend/.nvmrc](frontend/.nvmrc)).
 
 ### Установка Task
 ```bash
@@ -137,7 +143,7 @@ cp services/leaderboard/.env.example services/leaderboard/.env
 - `LEADERBOARD_GRPC_ADDR` — адрес Leaderboard Service в Docker (`leaderboard-service:50056`)
 - `GRPC_CLIENT_TLS_MODE` — режим TLS для исходящих gRPC-соединений (`disabled` / `insecure` / `verify`). По умолчанию `insecure` — для self-signed сертификатов в dev/staging.
 - `REDIS_PASSWORD` — пароль для Redis (rate limiting, можно тот же или отдельный)
-- Для примеров и тестов по локальному HTTP установите `GATEWAY_AUTH_COOKIE_SECURE=false`. Для Vite добавьте `GATEWAY_AUTH_TRUSTED_ORIGINS=http://localhost:5173`, если открываете приложение по этому адресу. На сервере оставьте `GATEWAY_AUTH_COOKIE_SECURE=true` и укажите публичный HTTPS-origin, например `https://sololevelingms.duckdns.org`. Список настроек приведён в [справочнике Gateway](#servicesgatewayenv).
+- Для примеров и тестов по локальному HTTP установите `GATEWAY_AUTH_COOKIE_SECURE=false`. Настройки origin для браузера приведены в разделе [«Веб-фронтенд»](#веб-фронтенд).
 - `TRUSTED_PROXIES` — CIDR-список доверенных прокси через запятую. **В проде обязательно.** Если пусто, `X-Forwarded-For` игнорируется, и IP клиента берётся из `RemoteAddr` — а там в проде всегда IP Caddy, а не клиента. Следствие: rate limit по IP (`/refresh` — 20/мин) становится общим для всех клиентов сразу. В docker-стеке проекта значение — subnet docker-сети: `docker network inspect orange-team-microservices_default | grep Subnet`, обычно `172.18.0.0/16`. См. [ADR-016](docs/adr/016-network-security.md).
 
 **В `services/profiles/.env`:**
@@ -196,6 +202,7 @@ task docker-up
 - Workouts-сервис (gRPC, порт 50055)
 - Leaderboard-сервис (gRPC, порт 50056), запускается после готовности Workouts
 - Gateway-сервис (HTTP, порт 8081)
+- Caddy (порты 80 и 443). Для запуска сайта через него сначала [соберите фронтенд](#локальная-проверка-через-caddy).
 - Мониторинг (Prometheus, Grafana, Loki, Promtail)
 
 5. Проверьте, что сервисы работают
@@ -311,10 +318,63 @@ curl -fsS -X POST http://localhost:8081/logout \
 
 Ожидаемый ответ — `{"status":"logged out"}`. Gateway отзывает токен и удаляет cookie. После проверки удалите временный файл командой `rm -f -- "$COOKIE_JAR"`.
 
+## Веб-фронтенд
+
+Solo Leveling — приложение на React, TypeScript и Vite. Для обычной разработки используйте Vite. Для проверки готовой сборки и серверных маршрутов запускайте Caddy.
+
+Подготовьте `.env` и сертификаты по [быстрому старту](#быстрый-старт). Для обоих локальных способов запуска используйте следующие настройки в `services/gateway/.env`.
+
+```dotenv
+GATEWAY_AUTH_COOKIE_SECURE=false
+GATEWAY_AUTH_TRUSTED_ORIGINS=http://localhost:5173,http://localhost
+```
+
+`http://localhost:5173` — origin Vite, `http://localhost` — origin локального Caddy. Gateway проверяет их при входе, обновлении сессии и выходе. После изменения `.env` повторите команду запуска стека, чтобы Gateway подхватил настройки. Для сервера используются [отдельные значения](#деплой-фронтенда).
+
+Установите зависимости фронтенда из корня репозитория.
+
+```bash
+npm --prefix frontend ci
+```
+
+### Разработка через Vite
+
+```bash
+task app-up
+task frontend:run
+```
+
+Откройте <http://localhost:5173/app/>. Vite снимает префикс `/api` и передаёт запросы в Gateway на `127.0.0.1:8081`. При запуске Gateway через `task gateway:run` используйте `GATEWAY_URL=http://127.0.0.1:8091 task frontend:run`.
+
+### Локальная проверка через Caddy
+
+Соберите сайт и запустите стек из корня репозитория.
+
+```bash
+npm --prefix frontend run build -- --outDir dist/current
+DOMAIN=http://localhost task docker-up
+```
+
+Vite записывает готовые файлы в `frontend/dist/current`. Compose подключает `frontend/dist` к Caddy только для чтения. `DOMAIN=http://localhost` задаёт адрес Caddy для этого запуска.
+
+Откройте <http://localhost/app/>, войдите в тестовый аккаунт, затем откройте <http://localhost/app/leaderboard> напрямую и перезагрузите страницу. Должен снова открыться рейтинг с восстановленной сессией.
+
+Из терминала проверьте раздачу HTML и оба варианта URL API.
+
+```bash
+curl -fsS http://localhost/app/ | cmp frontend/dist/current/index.html -
+curl -fsS http://localhost/app/leaderboard | cmp frontend/dist/current/index.html -
+curl -fsS http://localhost/api/health
+curl -fsS http://localhost/health
+curl -fsS http://localhost/ready
+```
+
+При совпадении HTML `cmp` ничего не выводит. Ответы Gateway должны содержать `"status":"ok"`. Postman и `curl` могут по-прежнему обращаться к Gateway напрямую на `http://localhost:8081`. После изменения фронтенда повторите команду сборки. Caddy подхватит обновлённые файлы из тома.
+
 ## Структура проекта
 ```
 orange-team-microservices/
-├── api/                              # gRPC-контракты
+├── api/                              # контракты gRPC и HTTP, коллекции Postman
 │   ├── auth/
 │   │   └── auth.proto
 │   ├── profiles/
@@ -327,6 +387,8 @@ orange-team-microservices/
 │   │   └── workouts.proto
 │   ├── leaderboard/
 │   │   └── leaderboard.proto
+│   ├── openapi/
+│   │   └── gateway.json              # сгенерированный контракт HTTP API
 │   └── postman/                      # коллекции Postman
 │       ├── env.example.json          # шаблон environment (base_url, токены, id)
 │       ├── run.sh                    # прогон всех коллекций по порядку
@@ -337,7 +399,22 @@ orange-team-microservices/
 │       ├── habits_collection.json    # Habits: CRUD + отметки + стрики
 │       ├── workouts_collection.json  # Workouts: тренировки, упражнения и баллы
 │       ├── leaderboard_collection.json  # Leaderboard: топы за день, неделю и месяц
+│       ├── gateway_manual_collection.json # ручные запросы к Gateway
 │       └── rate_limit_collection.json # Rate limiting (самодостаточный)
+│
+├── frontend/                         # Solo Leveling (React, TypeScript, Vite)
+│   ├── .nvmrc                        # версия Node.js
+│   ├── index.html                    # точка входа приложения
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.ts                # базовый путь /app/ и прокси /api/
+│   ├── playwright.config.ts
+│   ├── public/                       # статические файлы
+│   ├── src/                          # экраны, маршруты и HTTP-клиент
+│   │   └── gateway-api.d.ts          # типы из OpenAPI Gateway
+│   ├── tests/                        # браузерные тесты Playwright
+│   └── tools/
+│       └── openapi/                  # генерация TypeScript-типов
 │
 ├── internal/
 │   └── gen/                          # сгенерированный код из proto
@@ -477,26 +554,24 @@ orange-team-microservices/
 │   │   ├── .env.enc                  # зашифрованный .env (SOPS + age)
 │   │   └── Dockerfile
 │   │
-│   ├── leaderboard/                  # ✅ ГОТОВ — Leaderboard Service (рейтинг)
-│   │   ├── cmd/                      # точка входа (main.go)
-│   │   ├── config/                   # конфигурация (envconfig)
-│   │   ├── internal/
-│   │   │   ├── bootstrap/            # сборка зависимостей приложения
-│   │   │   ├── domain/               # периоды, рейтинг и строки рейтинга
-│   │   │   ├── application/
-│   │   │   │   ├── ports/            # порт Workouts и хранилища топов
-│   │   │   │   └── usecases/         # чтение и обновление топов
-│   │   │   ├── infrastructure/
-│   │   │   │   ├── clients/          # gRPC-клиент Workouts
-│   │   │   │   ├── memory_repo/      # снимки топов в памяти
-│   │   │   │   └── worker/           # обновление по расписанию
-│   │   │   └── interfaces/
-│   │   │       └── leaderboardgrpc/   # gRPC-сервер
-│   │   ├── .env.example              # шаблон переменных Leaderboard Service
-│   │   ├── .env.enc                  # зашифрованный .env (SOPS + age)
-│   │   └── Dockerfile
-│   │
-│   └── notification/                 # 📋 В ПЛАНЕ (не реализован)
+│   └── leaderboard/                  # ✅ ГОТОВ — Leaderboard Service (рейтинг)
+│       ├── cmd/                      # точка входа (main.go)
+│       ├── config/                   # конфигурация (envconfig)
+│       ├── internal/
+│       │   ├── bootstrap/            # сборка зависимостей приложения
+│       │   ├── domain/               # периоды, рейтинг и строки рейтинга
+│       │   ├── application/
+│       │   │   ├── ports/            # порт Workouts и хранилища топов
+│       │   │   └── usecases/         # чтение и обновление топов
+│       │   ├── infrastructure/
+│       │   │   ├── clients/          # gRPC-клиент Workouts
+│       │   │   ├── memory_repo/      # снимки топов в памяти
+│       │   │   └── worker/           # обновление по расписанию
+│       │   └── interfaces/
+│       │       └── leaderboardgrpc/ # gRPC-сервер
+│       ├── .env.example              # шаблон переменных Leaderboard Service
+│       ├── .env.enc                  # зашифрованный .env (SOPS + age)
+│       └── Dockerfile
 │
 ├── docs/                             # Документация
 │   ├── backlog.md                    # состояние сервисов и открытые задачи
@@ -527,10 +602,12 @@ orange-team-microservices/
 │       ├── 023-habits.md
 │       ├── 024-kafka-notification.md
 │       ├── 025-workouts.md
-│       └── 026-leaderboard.md
+│       ├── 026-leaderboard.md
+│       └── 027-web-frontend.md
 │
 ├── scripts/                          # скрипты (бэкапы, вспомогательное)
 │   ├── backup-db.sh                  # дамп БД + выгрузка в S3
+│   ├── deploy-frontend.sh            # публикация и откат сборки фронтенда
 │   ├── rclone.conf.example           # шаблон конфига rclone
 │   └── rclone.conf.enc               # зашифрованный rclone.conf (SOPS)
 │
@@ -541,7 +618,9 @@ orange-team-microservices/
 ├── .gitignore                        # исключения для Git
 ├── .github/                          # GitHub Actions
 │   └── workflows/
-│       └── ci-cd.yml                 # CI/CD пайплайн
+│       ├── ci-cd.yml                 # проверки, деплой сервисов и фронтенда
+│       ├── frontend-ci.yml           # типы, сборка и браузерные тесты
+│       └── gitleaks.yml              # проверка на утечки секретов
 │
 ├── certs/                            # TLS-сертификаты (в .gitignore)
 │   ├── server.crt
@@ -558,7 +637,7 @@ orange-team-microservices/
 ├── infra/                            # инфраструктура (docker, monitoring, networking)
 │   ├── compose.app.yml               # сервисы приложения (7 + БД + Redis + migrate)
 │   ├── compose.infra.yml             # инфраструктура (Caddy, мониторинг, логи)
-│   ├── Caddyfile                     # конфиг Caddy (HTTPS-терминация)
+│   ├── Caddyfile                     # HTTPS, раздача /app/ и прокси в Gateway
 │   ├── prometheus.yml                # конфигурация Prometheus
 │   ├── alerts.yml                    # правила алертов (Prometheus)
 │   ├── alertmanager.yml              # конфигурация Alertmanager (Telegram)
@@ -573,7 +652,8 @@ orange-team-microservices/
 │   ├── exercises.yml
 │   ├── habits.yml
 │   ├── workouts.yml
-│   └── leaderboard.yml
+│   ├── leaderboard.yml
+│   └── frontend.yml                  # локальный запуск Vite
 ├── go.mod
 ├── go.sum
 ├── AGENTS.md                         # правила работы Codex в репозитории
@@ -594,11 +674,12 @@ orange-team-microservices/
                                  ▼
 ┌───────────────────────────────────────────────────────────────────────────────┐
 │                      CADDY  (✅ ГОТОВ)                                        │
-│                    (TLS-терминация + reverse proxy)                           │
+│                    (TLS, файлы сайта и reverse proxy)                         │
 │                                                                               │
 │  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
 │  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
-│  • Проксирует в gateway:8081 внутри docker-сети                               │
+│  • Отдаёт сборку Solo Leveling по /app/                                       │
+│  • Передаёт запросы API в gateway:8081 внутри Docker-сети                     │
 └────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTP (внутри docker-сети)
                                  ▼
@@ -720,11 +801,12 @@ orange-team-microservices/
                                  ▼
 ┌───────────────────────────────────────────────────────────────────────────────┐
 │                      CADDY  (✅ ГОТОВ)                                        │
-│                    (TLS-терминация + reverse proxy)                           │
+│                    (TLS, файлы сайта и reverse proxy)                         │
 │                                                                               │
 │  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
 │  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
-│  • Проксирует в gateway:8081 внутри docker-сети                               │
+│  • Отдаёт сборку Solo Leveling по /app/                                       │
+│  • Передаёт запросы API в gateway:8081 внутри Docker-сети                     │
 └────────────────────────────────┬──────────────────────────────────────────────┘
                                  │ HTTP (внутри docker-сети)
                                  ▼
@@ -846,7 +928,7 @@ orange-team-microservices/
 - **Мониторинг:** Prometheus (9090), Grafana (3000), Alertmanager (9093) — см. [ADR-017](docs/adr/017-alerting.md)
 - **Метрики хоста:** node-exporter (9100) — CPU, RAM, диск
 - **Логи:** Loki (3100), Promtail (9080), retention 30 дней — см. [ADR-018](docs/adr/018-storage-retention.md)
-- **HTTPS:** Caddy (80, 443) — TLS-терминация для Gateway, см. [ADR-015](docs/adr/015-https-caddy.md)
+- **HTTPS:** Caddy (80, 443) — TLS-терминация, раздача `/app/` и проксирование API в Gateway. См. [ADR-015](docs/adr/015-https-caddy.md) и [ADR-027](docs/adr/027-web-frontend.md).
 - **Alerting:** Alertmanager → Telegram через Cloudflare WARP (обход блокировки РФ) — см. [ADR-017](docs/adr/017-alerting.md)
 - **Сетевая безопасность:** внутренние порты привязаны к `127.0.0.1`, ufw (только 22/80/443), fail2ban на SSH — см. [ADR-016](docs/adr/016-network-security.md)
 
@@ -874,7 +956,7 @@ orange-team-microservices/
 │                                                                               │
 │  🔷 HTTPS-терминация:                                                         │
 │  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  Caddy (порты 80, 443) → TLS + reverse proxy на Gateway      │             │
+│  │  Caddy (80, 443) → файлы /app/ и прокси API в Gateway        │             │
 │  └──────────────────────────────────────────────────────────────┘             │
 │                                                                               │
 │  🔷 Мониторинг и логирование:                                                 │
@@ -923,8 +1005,8 @@ orange-team-microservices/
 | **Prometheus** | Метрики | HTTP | `9090` | `9090` | — | Только в Docker |
 | **Grafana** | Визуализация | HTTP | `3000` | `3000` | — | Только в Docker |
 | **Loki** | Логи | HTTP | `3100` | `3100` | — | Только в Docker |
-| **Caddy** | HTTPS | HTTPS | `443` | `443` | — | TLS-терминация, см. [ADR-015](docs/adr/015-https-caddy.md) |
-| **Caddy** | HTTP (redirect) | HTTP | `80` | `80` | — | Только редирект на HTTPS |
+| **Caddy** | Сайт и API | HTTPS | `443` | `443` | — | Публичный домен, см. [ADR-015](docs/adr/015-https-caddy.md) |
+| **Caddy** | HTTP | HTTP | `80` | `80` | — | Публичный домен перенаправляет на HTTPS. Локально используется HTTP |
 
 ### Логика смещения портов
 
@@ -1689,18 +1771,23 @@ curl -X POST http://localhost:8081/exercises \
 
 ## HTTPS
 
-Клиент ходит на **`https://sololevelingms.duckdns.org`** (DuckDNS-поддомен, см. [ADR-015](docs/adr/015-https-caddy.md)). TLS-терминация — **Caddy** перед Gateway.
+Публичный адрес приложения — **`https://sololevelingms.duckdns.org/app/`**. Caddy принимает HTTPS на этом же домене для сайта и API. См. [ADR-015](docs/adr/015-https-caddy.md) и [ADR-027](docs/adr/027-web-frontend.md).
 
-### Схема
+### Маршруты Caddy
 
+```text
+HTTPS :443 → Caddy
+  /app/ и /app/assets/*  → готовые файлы из /srv/frontend/current
+  /app/leaderboard       → index.html → React открывает рейтинг
+  /api/leaderboard/daily → http://gateway:8081/leaderboard/daily
+  /health, /ready, /login → http://gateway:8081 с исходным путём
+
+HTTP :80 на публичном домене → Caddy → 308 → HTTPS
 ```
-Клиент → HTTPS :443 → Caddy → HTTP gateway:8081 (внутри docker-сети) → Auth/Profiles/Exercises
-       → HTTP  :80  → Caddy → 308 Redirect → HTTPS
-```
 
-- **Порты 80 и 443** — единственные открытые наружу. Всё остальное — внутри docker-сети.
+- Gateway доступен Caddy по HTTP внутри Docker-сети. При запросе к `/api/` Caddy снимает этот префикс. Прежние URL для Postman и `curl` остаются доступны. См. [«Сетевая безопасность»](#сетевая-безопасность).
 - **Caddy** сам получает и продлевает сертификаты Let's Encrypt (HTTP-challenge, без плагинов).
-- **Конфиг** — `infra/Caddyfile`, 3 строки.
+- Правила маршрутизации находятся в [infra/Caddyfile](infra/Caddyfile).
 - **Сертификаты** хранятся в volume `caddy_data`, переживают перезапуск контейнера.
 
 ### Проверка
@@ -1724,8 +1811,8 @@ docker logs caddy --tail 50
 
 1. Купить домен у регистратора.
 2. Настроить A-запись на `136.234.4.93`.
-3. Поменять `DOMAIN=` в `.env` на новый домен.
-4. Выполнить `task sops:encrypt TARGET=root`, закоммитить и задеплоить.
+3. Обновить `DOMAIN` в корневом `.env.enc` и `GATEWAY_AUTH_TRUSTED_ORIGINS` в `services/gateway/.env.enc`. Для Gateway укажите новый origin со схемой `https://`. См. [порядок обновления окружения](#обновление-env-на-сервере-sops--age).
+4. Обновить `BASE_URL` в задаче `smoke-test` в [ci-cd.yml](.github/workflows/ci-cd.yml), затем отправить изменения через PR.
 
 Caddy автоматически выпустит новый сертификат, старый перестанет использоваться.
 
@@ -1826,7 +1913,7 @@ nmap -Pn -p 22,80,443,3000,3100,50051,50052,50053,5432,5433,5434,6379,6380,8080,
 
 ## CI/CD и деплой
 
-Проект использует **GitHub Actions** для автоматической проверки, сборки и деплоя сервисов.
+Проект использует **GitHub Actions** для проверки, сборки и деплоя бэкенда и фронтенда.
 
 ### Требования к серверу
 
@@ -1858,9 +1945,9 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 ### Триггеры
 
-- **Pull Request в `main`** → запускается только **CI** (тесты, сборка, smoke-тест).
-- **Push в `main`** (после вливания PR) → запускается **CD** (сборка образов, публикация в GHCR, деплой на сервер). Собираются и деплоятся только изменённые сервисы (см. [ADR-021](docs/adr/021-independent-deployment.md)).
-- **Push git-тега `v*`** (например, `v0.1.0`) → релиз: собираются все семь сервисов, образы публикуются с дополнительным тегом `:v0.1.0`. Semver.
+- **Pull Request в `main`** → проверки и сборка в CI.
+- **Push в `main`** → CI, затем деплой затронутых сервисов, инфраструктуры или фронтенда (см. [ADR-021](docs/adr/021-independent-deployment.md)).
+- **Push тега `v*`** (например, `v0.1.0`) → деплой всех семи сервисов и фронтенда. Образы сервисов получают дополнительный тег релиза.
 
 ### CI (Continuous Integration)
 
@@ -1868,23 +1955,24 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 - Установка Go.
 - Кеширование модулей.
+- Проверка актуальности спецификации через `task gateway:openapi`.
 - `go test -v ./... -short` — юнит-тесты.
 - `go build` для `auth`, `gateway`, `profiles`, `exercises`, `habits`, `workouts` и `leaderboard` — отдельные smoke-тесты сборки.
 - `go test -tags=integration -v -timeout=15m ./...` — интеграционные тесты (Testcontainers).
 
-Интеграционные тесты добавляют к CI ~3-5 минут. Если CI зелёный — PR готов к слиянию.
+При изменении `frontend/`, `api/openapi/gateway.json` или самого workflow отдельный [Frontend CI](.github/workflows/frontend-ci.yml) проверяет актуальность TypeScript-типов, запускает проверку типов, сборку и [браузерные тесты](#браузерные-тесты-фронтенда).
 
 ### CD (Continuous Deployment)
 
 При пуше в `main`:
 
-1. `changed-services` определяет по файлам, какие сервисы и/или инфраструктура изменились. Outputs: `auth_changed`, `gateway_changed`, `profiles_changed`, `exercises_changed`, `habits_changed`, `workouts_changed`, `leaderboard_changed`, `infra_changed`, `matrix` (JSON-массив сервисов на сборку).
-2. Собираются Docker-образы **только для изменённых сервисов** через **matrix** (параллельно). Если менялся `pkg/**` — все семь сервисов. Если менялись только инфраструктурные файлы — matrix пустая, сборка пропускается. Изменения одного `Taskfile.yml` не запускают деплой.
+1. `changed-services` определяет, какие сервисы, инфраструктура и фронтенд изменились. `matrix` содержит список сервисов, для которых нужно собрать Docker-образы. Флаги `infra_changed` и `frontend_changed` включают обновление инфраструктуры и публикацию сайта соответственно.
+2. Docker-образы изменённых сервисов собираются параллельно через `matrix`. Изменения в `pkg/**`, `go.mod` или `go.sum` запускают сборку всех семи сервисов. При изменениях только инфраструктуры или фронтенда матрица пуста, и шаг сборки образов пропускается.
 3. Образы публикуются в **GitHub Container Registry** с тегами:
    - `:latest` — текущий прод.
    - `:<git-sha>` — точная привязка к коммиту.
    - `:vX.Y.Z` — semver (только при push тега `v*`, см. ADR-021).
-4. По SSH выполняется деплой на продакшен-сервер (только если `any_changed == 'true'`):
+4. Если есть изменения для деплоя, GitHub Actions расшифровывает и отправляет серверные `.env`. Для фронтенда он также собирает и отправляет архив. Затем workflow подключается к серверу по SSH и выполняет обновление.
    - Обновление кода (`git pull origin main`).
    - Логин в GHCR.
    - Создание `secrets/bot_token` и `secrets/chat_id` из расшифрованного `.env` для Alertmanager.
@@ -1892,12 +1980,49 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
    - Прогон миграций для изменённых сервисов (`docker compose run --rm migrate-<svc>`).
    - `docker compose pull <changed_services>` — только нужные образы.
    - `docker compose up -d --no-build --no-deps <changed_services>` — пересоздание только изменённых сервисов.
-   - Если менялась инфра (`infra/**`) — `docker compose up -d --no-build --force-recreate <infra_services>` для инфраструктурных контейнеров. Затем workflow ждёт готовности Prometheus, вызывает reload и проверяет появление семи целей приложений.
+   - При изменении `infra/**` или `ci-cd.yml` — пересоздание инфраструктурных контейнеров. Затем workflow ждёт готовности Prometheus, вызывает reload и проверяет появление семи целей приложений.
    - Проверка запущенных сервисов, включая Workouts и Leaderboard. Если контейнер отсутствует или остановлен, workflow выполняет миграцию для сервиса с БД, скачивает образ и запускает сервис.
-5. Запускается `smoke-test`. Он проверяет `/health`, `/ready` и ответ `401` от `POST /login` с неверными учётными данными и заголовком `X-CSRF-Protection: 1`.
+   - [Публикация сборки фронтенда](#деплой-фронтенда) при `frontend_changed == 'true'`.
+5. После успешного деплоя `smoke-test` проверяет `/health`, `/ready` и ответ `401` от `POST /login` с неверными учётными данными и заголовком `X-CSRF-Protection: 1`. При публикации фронтенда он также запрашивает `/app/`, JavaScript из этой страницы и `/api/health`.
 6. Запускается `notify` — уведомление в Telegram (успех / провал / «нечего деплоить»).
 
 Используется **Docker layer caching** (`type=gha`) — повторные сборки быстрее в 2-3 раза. Подробнее — [ADR-012](docs/adr/012-ci-cd-optimization.md) и [ADR-021](docs/adr/021-independent-deployment.md).
+
+### Деплой фронтенда
+
+[CI/CD](.github/workflows/ci-cd.yml) собирает фронтенд при изменениях в `frontend/` или `ci-cd.yml` в `main`, а также при пуше тега `v*`. В GitHub Actions команда `npm ci` устанавливает зависимости, а `npm run build` создаёт `frontend/dist`. На сервер по SCP приходит архив `frontend-<run-id>-<attempt>.tar.gz` в `frontend/dist/incoming/`.
+
+На сервере [scripts/deploy-frontend.sh](scripts/deploy-frontend.sh) распаковывает сборку в отдельный каталог `frontend/dist/releases/<run-id>-<attempt>/site/`. После проверки `index.html` и каталога `assets/` скрипт атомарно заменяет ссылку `frontend/dist/current`. Compose монтирует её родительский каталог как `/srv/frontend`, поэтому Caddy читает активную сборку по пути `/srv/frontend/current`. Когда меняется только фронтенд, Caddy продолжает работать с тем же томом.
+
+Для публичного сайта в `services/gateway/.env.enc` должны быть зашифрованы настройки Gateway для HTTPS. `DOMAIN` задаётся отдельно в корневом `.env.enc`.
+
+```dotenv
+GATEWAY_AUTH_COOKIE_SECURE=true
+GATEWAY_AUTH_TRUSTED_ORIGINS=https://sololevelingms.duckdns.org
+```
+
+После успешного CD проверьте адреса через публичный домен.
+
+```bash
+curl -fsS -o /dev/null https://sololevelingms.duckdns.org/app/
+curl -fsS -o /dev/null https://sololevelingms.duckdns.org/app/leaderboard
+curl -fsS https://sololevelingms.duckdns.org/api/health
+```
+
+Первые две команды должны завершиться успешно. Последняя должна вернуть `"status":"ok"`. Текущую версию можно посмотреть на сервере командой `readlink frontend/dist/current` из корня репозитория.
+
+### Откат фронтенда
+
+Откат доступен после двух успешных публикаций. Выполните эти команды на сервере.
+
+```bash
+cd /root/projects/orange-team-microservices
+readlink frontend/dist/current
+bash scripts/deploy-frontend.sh rollback
+readlink frontend/dist/current
+```
+
+Последняя команда должна показать каталог предыдущей версии. Скрипт переключает ссылку `current`, а Caddy сразу видит файлы по прежнему пути. Затем повторите проверки `/app/`, `/app/leaderboard` и `/api/health` из раздела [«Деплой фронтенда»](#деплой-фронтенда).
 
 ### Секреты GitHub Actions
 
@@ -2025,7 +2150,7 @@ task sops:decrypt TARGET=gateway
    git push origin vX.Y.Z
    ```
 
-3. Проверь запуск GitHub Actions по тегу. Workflow публикует образы с тегами `:latest`, `:<sha>` и `:vX.Y.Z`. Уведомление о результате приходит в Telegram.
+3. Проверь запуск GitHub Actions по тегу. Workflow публикует образы с тегами `:latest`, `:<sha>` и `:vX.Y.Z` и выкладывает сборку фронтенда. Уведомление о результате приходит в Telegram.
 4. Зафиксируй версию в соответствующем ADR и [backlog](docs/backlog.md), если релиз закрывает зафиксированную там веху.
 
 Для исправления уже опубликованного релиза выпусти следующую версию и сохрани опубликованный тег в истории. Подробнее о деплое по тегам — в [ADR-021](docs/adr/021-independent-deployment.md).
@@ -2466,7 +2591,7 @@ task postman -- setup auth rate_limit
    - Workouts.
    - Leaderboard.
 
-> 💡 `base_url` в `env.example.json` — `http://localhost:8081` (Docker, `task docker-up`). Для локального запуска Gateway (`task gateway:run`) поменяй на `http://localhost:8091` в `env.json` перед прогоном.
+> 💡 `base_url` в `env.example.json` — `http://localhost:8081` для Gateway в Docker. Для `task gateway:run` используй `http://localhost:8091`. При ручных запросах через Caddy используй `http://localhost` локально или `https://sololevelingms.duckdns.org` на сервере. Пути коллекций, включая `/login` и `/refresh`, остаются прежними.
 
 > Прогоняй Setup перед Auth и коллекциями защищённых маршрутов. При каждом прогоне Setup сам генерирует новый `email`.
 
@@ -2517,10 +2642,7 @@ task postman -- setup auth rate_limit
 
 ### Браузерные тесты фронтенда
 
-Playwright запускает Vite и подменяет ответы Gateway. Браузерные тесты можно запускать без Docker и PostgreSQL.
-
-- Тесты сессии проверяют вход с возвратом на запрошенную страницу, восстановление сессии и имени после перезагрузки, истечение сессии, повтор после сетевого сбоя и выход.
-- Тесты рейтинга проверяют дневную таблицу, пустой топ, повтор запроса выбранного периода после `503` и отмену предыдущего запроса при быстром переключении.
+Playwright запускает Vite на `127.0.0.1:5174` и подменяет ответы Gateway. Браузерные тесты можно запускать без Docker и PostgreSQL. Они покрывают сессию, рейтинг, профиль, каталог упражнений, привычки и тренировки. Раздачу готовых файлов и проксирование к реальному Gateway проверяйте [через Caddy](#локальная-проверка-через-caddy).
 
 Для запуска из корня проекта установите зависимости и Chromium.
 
@@ -2536,7 +2658,7 @@ npm --prefix frontend run test:browser
 PLAYWRIGHT_CHANNEL=chrome npm --prefix frontend run test:browser
 ```
 
-Чтобы посмотреть шаги тестов рейтинга в интерфейсе Playwright, остановите запущенный `task frontend:run`, если он работает, и выполните:
+Чтобы посмотреть шаги тестов рейтинга в интерфейсе Playwright, запустите его в режиме UI.
 
 ```bash
 npm --prefix frontend run test:browser -- leaderboard.spec.ts --ui
@@ -2796,5 +2918,6 @@ task <service-name>:migrate-create -- create_users_table
 - [ADR-024: Kafka и сервис Notification](docs/adr/024-kafka-notification.md) — event bus, асинхронные уведомления
 - [ADR-025: Сервис тренировок (Workouts)](docs/adr/025-workouts.md) — тренировки, score, optimistic locking, зависимости от Profiles и Exercises
 - [ADR-026: Сервис рейтинга (Leaderboard)](docs/adr/026-leaderboard.md) — периоды UTC, снимки рейтинга и связь с Workouts
+- [ADR-027: Веб-фронтенд](docs/adr/027-web-frontend.md) — маршруты приложения, браузерная сессия и раздача через Caddy
 
 Подробнее — в [docs/adr/README.md](docs/adr/README.md).
