@@ -2317,11 +2317,21 @@ task app-up       # только приложение (сервисы + БД + R
 
 ### Управление Alertmanager
 
+В заголовке алерта Telegram указано окружение. `[LOCAL]` — локальный мониторинг, `[PROD]` — серверный, `[UNKNOWN]` — метка окружения отсутствует. Например, `[PROD] [FIRING] ServiceDown`. См. [ADR-017](docs/adr/017-alerting.md#окружение-в-уведомлениях).
+
 ```bash
 task secrets:generate                  # создать secrets/* из локального .env (автоматически в docker-up)
 docker compose up -d alertmanager      # запустить
 docker compose logs -f alertmanager    # логи
 docker compose up -d --force-recreate alertmanager   # пересоздать для применения infra/alertmanager.yml
+```
+
+При деплое CI/CD передаёт серверному Prometheus значение `PROMETHEUS_ENVIRONMENT=prod`. При ручном пересоздании на сервере передайте его явно из корня проекта.
+
+```bash
+PROMETHEUS_ENVIRONMENT=prod docker compose --env-file .env \
+  -f infra/compose.app.yml -f infra/compose.infra.yml \
+  up -d --no-deps --force-recreate prometheus
 ```
 
 ### Проверка работы
@@ -2733,6 +2743,7 @@ task <service-name>:migrate-create -- create_users_table
 | `LEADERBOARD_GRPC_PORT` | `50056` | Порт gRPC Leaderboard на хосте |
 | `LEADERBOARD_HTTP_PORT` | `8086` | Порт HTTP Leaderboard (health/metrics/ready) на хосте |
 | `PROMETHEUS_PORT` | `9090` | Порт Prometheus на хосте |
+| `PROMETHEUS_ENVIRONMENT` | `local` | Метка окружения для алертов Prometheus. Деплой задаёт `prod` на сервере |
 | `GRAFANA_PORT` | `3000` | Порт Grafana на хосте |
 | `GRAFANA_PASSWORD` | `admin` | Пароль администратора Grafana |
 | `LOKI_PORT` | `3100` | Порт Loki на хосте |

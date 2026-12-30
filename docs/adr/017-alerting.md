@@ -20,6 +20,12 @@
 - **Prometheus `rule_files`** — правила алертов в `infra/alerts.yml`.
 - **Telegram** — канал доставки.
 
+### Окружение в уведомлениях
+
+Локальный и серверный мониторинг могут отправлять алерты в один Telegram-чат. Prometheus добавляет к отправляемым алертам внешнюю метку `environment` из переменной `PROMETHEUS_ENVIRONMENT`. Compose по умолчанию задаёт `local`, серверный деплой задаёт `prod`.
+
+Alertmanager группирует уведомления по `alertname`, `severity` и `environment`. В заголовке указывает `[LOCAL]` или `[PROD]`. Если метка отсутствует, в заголовке выводится `[UNKNOWN]`.
+
 ### Почему Alertmanager, а не Grafana Alerting
 
 - **Стандартная связка с Prometheus.** Alertmanager — официальный компонент экосистемы, документация и примеры совпадают с нашим стеком.

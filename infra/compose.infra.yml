@@ -42,6 +42,8 @@ services:
     container_name: auth-prometheus
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT}:9090"
+    environment:
+      PROMETHEUS_ENVIRONMENT: ${PROMETHEUS_ENVIRONMENT:-local}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro

@@ -467,6 +467,7 @@ jobs:
             # через SSH — выставляем их явно в shell на сервере.
             export COMPOSE_FILE=infra/compose.app.yml:infra/compose.infra.yml
             export COMPOSE_ENV_FILES=.env
+            export PROMETHEUS_ENVIRONMENT=prod
 
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
