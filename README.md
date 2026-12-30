@@ -1,7 +1,7 @@
 
 # Orange Team Microservices
 
-Монорепозиторий с микросервисами на Go, построенными по чистой архитектуре и DDD.
+Монорепозиторий Solo Leveling — веб-приложения для привычек и тренировок с рейтингом. Бэкенд состоит из семи микросервисов на Go, фронтенд написан на React и TypeScript.
 
 ## Содержание
 
@@ -20,7 +20,7 @@
 - [Сводная таблица портов](#сводная-таблица-портов)
   - [Логика смещения портов](#логика-смещения-портов)
 - [Разработка](#разработка)
-  - [Локальный запуск (без Docker)](#локальный-запуск-без-docker)
+  - [Локальный запуск сервисов на хосте](#локальный-запуск-сервисов-на-хосте)
   - [Важно: команда `task docker-down-v`](#важно-команда-task-docker-down-v)
   - [Управление зависимостями (vendor)](#управление-зависимостями-vendor)
 - [Сервисы](#сервисы)
@@ -42,6 +42,7 @@
   - [Откат фронтенда](#откат-фронтенда)
   - [Выпуск релиза](#выпуск-релиза)
 - [Мониторинг и логирование](#мониторинг-и-логирование)
+  - [Управление Alertmanager](#управление-alertmanager)
 - [Бэкапы](#бэкапы)
 - [Тестирование](#тестирование)
   - [Postman-коллекции](#postman-коллекции)
@@ -58,7 +59,9 @@
 - **Docker Compose** v2.24 или выше (плагин `docker compose`, а не `docker-compose`). Требуется для `COMPOSE_ENV_FILES`.
 - **Task** (для управления задачами)
 - **grpcurl** (для тестирования gRPC)
-- **Node.js 24 и npm** для разработки и сборки фронтенда (версия указана в [frontend/.nvmrc](frontend/.nvmrc)).
+- **Node.js 24 и npm** для фронтенда, генерации OpenAPI и запуска Postman-коллекций через Newman. Версия указана в [frontend/.nvmrc](frontend/.nvmrc).
+- **protoc**, `protoc-gen-go` и `protoc-gen-go-grpc` для `task generate` и локальных задач запуска сервисов.
+- **jq** для генерации OpenAPI.
 
 ### Установка Task
 ```bash
@@ -179,10 +182,10 @@ mkdir -p certs
 openssl req -x509 -newkey rsa:4096 -keyout certs/server.key -out certs/server.crt -days 365 -nodes -subj "/CN=localhost"
 ```
 
-4. Запустите всё окружение (PostgreSQL + Redis + миграции + сервисы)
+4. Запустите приложение с PostgreSQL, Redis и миграциями
 
 ```bash
-task docker-up
+task app-up
 ```
 
 Это поднимет:
@@ -202,8 +205,8 @@ task docker-up
 - Workouts-сервис (gRPC, порт 50055)
 - Leaderboard-сервис (gRPC, порт 50056), запускается после готовности Workouts
 - Gateway-сервис (HTTP, порт 8081)
-- Caddy (порты 80 и 443). Для запуска сайта через него сначала [соберите фронтенд](#локальная-проверка-через-caddy).
-- Мониторинг (Prometheus, Grafana, Loki, Promtail)
+
+Для разработки интерфейса запустите [Vite](#разработка-через-vite). Для проверки готовой сборки через Caddy используйте [отдельную инструкцию](#локальная-проверка-через-caddy). Команда `task docker-up` поднимает приложение вместе с Caddy и мониторингом.
 
 5. Проверьте, что сервисы работают
 
@@ -320,7 +323,9 @@ curl -fsS -X POST http://localhost:8081/logout \
 
 ## Веб-фронтенд
 
-Solo Leveling — приложение на React, TypeScript и Vite. Для обычной разработки используйте Vite. Для проверки готовой сборки и серверных маршрутов запускайте Caddy.
+Первая версия [Solo Leveling](https://sololevelingms.duckdns.org/app/) опубликована в релизе [v1.0.0](https://github.com/BladeRunner322/orange-team-microservices/tree/v1.0.0). В приложении доступны вход и регистрация, профиль, привычки, тренировки, рейтинг и управление справочником упражнений для администратора.
+
+Фронтенд использует React, TypeScript и Vite. Для обычной разработки используйте Vite. Для проверки готовой сборки и серверных маршрутов запускайте Caddy.
 
 Подготовьте `.env` и сертификаты по [быстрому старту](#быстрый-старт). Для обоих локальных способов запуска используйте следующие настройки в `services/gateway/.env`.
 
@@ -372,6 +377,9 @@ curl -fsS http://localhost/ready
 При совпадении HTML `cmp` ничего не выводит. Ответы Gateway должны содержать `"status":"ok"`. Postman и `curl` могут по-прежнему обращаться к Gateway напрямую на `http://localhost:8081`. После изменения фронтенда повторите команду сборки. Caddy подхватит обновлённые файлы из тома.
 
 ## Структура проекта
+
+В дереве показаны основные файлы и каталоги. Каталоги сборок, бэкапов, сертификатов и отчётов создаются при работе с проектом.
+
 ```
 orange-team-microservices/
 ├── api/                              # контракты gRPC и HTTP, коллекции Postman
@@ -407,14 +415,21 @@ orange-team-microservices/
 │   ├── index.html                    # точка входа приложения
 │   ├── package.json
 │   ├── package-lock.json
+│   ├── tsconfig.json                 # настройки TypeScript
 │   ├── vite.config.ts                # базовый путь /app/ и прокси /api/
 │   ├── playwright.config.ts
 │   ├── public/                       # статические файлы
+│   │   └── favicon.svg
 │   ├── src/                          # экраны, маршруты и HTTP-клиент
+│   │   ├── assets/                   # изображения интерфейса
+│   │   ├── api.ts                    # отправка запросов в Gateway
 │   │   └── gateway-api.d.ts          # типы из OpenAPI Gateway
 │   ├── tests/                        # браузерные тесты Playwright
-│   └── tools/
-│       └── openapi/                  # генерация TypeScript-типов
+│   ├── tools/
+│   │   └── openapi/                  # генератор TypeScript-типов и его зависимости
+│   │       ├── package.json
+│   │       └── package-lock.json
+│   └── dist/                         # локальная сборка или выпуски на сервере (в .gitignore)
 │
 ├── internal/
 │   └── gen/                          # сгенерированный код из proto
@@ -543,7 +558,7 @@ orange-team-microservices/
 │   │   │   ├── domain/               # Workout, WorkoutExercise, статусы и расчёт баллов
 │   │   │   ├── application/
 │   │   │   │   ├── ports/            # интерфейсы репозиториев и gRPC-клиентов
-│   │   │   │   └── usecases/         # 10 сценариев (тренировки, упражнения, баллы)
+│   │   │   │   └── usecases/         # тренировки, упражнения, баллы и топы
 │   │   │   ├── infrastructure/
 │   │   │   │   ├── clients/          # gRPC-клиенты Profiles и Exercises
 │   │   │   │   └── postgres_repo/    # реализация репозиториев для PostgreSQL
@@ -632,6 +647,9 @@ orange-team-microservices/
 │   ├── coverage.out
 │   └── coverage.html
 │
+├── backup-metrics/                   # метрика последнего бэкапа (в .gitignore)
+│   └── backup.prom
+│
 ├── logs/                             # файлы логов (в .gitignore)
 │
 ├── infra/                            # инфраструктура (docker, monitoring, networking)
@@ -642,7 +660,11 @@ orange-team-microservices/
 │   ├── alerts.yml                    # правила алертов (Prometheus)
 │   ├── alertmanager.yml              # конфигурация Alertmanager (Telegram)
 │   ├── loki-config.yml               # конфигурация Loki (retention 30d)
-│   └── promtail-config.yml           # конфигурация Promtail
+│   ├── promtail-config.yml           # конфигурация Promtail
+│   └── grafana/
+│       └── provisioning/
+│           └── datasources/
+│               └── datasources.yml   # источники данных Prometheus и Loki
 │
 ├── Taskfile.yml                      # корневые задачи (тесты, docker, секреты)
 ├── taskfiles/                        # задачи по сервисам
@@ -663,259 +685,67 @@ orange-team-microservices/
 
 ### Что реализовано сейчас
 
-Работают семь сервисов: **Auth**, **Gateway**, **Profiles**, **Exercises**, **Habits**, **Workouts** и **Leaderboard**. Notification запланирован.
+Solo Leveling работает в браузере. Caddy раздаёт сборку и передаёт HTTP-запросы в Gateway. Gateway проверяет access-токены через Auth, применяет RBAC и ограничивает частоту запросов через Redis.
 
+```text
+┌──────────────────────────────────────────────────────────┐
+│ Браузер (Solo Leveling) / HTTP-клиент                    │
+└──────────────────────────────────────────────────────────┘
+       │ HTTPS :443
+       ▼
+┌──────────────────────────────────────────────────────────┐
+│ Caddy                                                    │
+│ /app/       → файлы сборки Solo Leveling                 │
+│ /api/*      → Gateway со снятием префикса /api           │
+│ Остальные пути API → Gateway                             │
+└──────────────────────────────────────────────────────────┘
+       │ HTTP :8081
+       ▼
+┌──────────────────────────────────────────────────────────┐
+│ API Gateway (HTTP → gRPC)                                │
+│ Доступ к API, сессия, RBAC и rate limiting               │
+└──────────────────────────────────────────────────────────┘
+       │ gRPC
+       ├──► Auth        :50051 ──► auth_db + Redis Auth
+       ├──► Profiles    :50052 ──► profiles_db
+       ├──► Exercises   :50053 ──► exercises_db
+       ├──► Habits      :50054 ──► habits_db
+       ├──► Workouts    :50055 ──► workouts_db
+       └──► Leaderboard :50056 ──► снимки топов в памяти
+
+Gateway ──► Redis Gateway             лимиты запросов
+Workouts ──gRPC──► Profiles            данные для коэффициента
+Workouts ──gRPC──► Exercises           тип и сложность упражнения
+Leaderboard ──gRPC──► Workouts         GetTopScores для трёх периодов
 ```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                          КЛИЕНТЫ (Внешние)                                    │
-│                    Браузер / Мобильное приложение                             │
-└────────────────────────────────┬──────────────────────────────────────────────┘
-                                 │ HTTPS (443)
-                                 ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                      CADDY  (✅ ГОТОВ)                                        │
-│                    (TLS, файлы сайта и reverse proxy)                         │
-│                                                                               │
-│  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
-│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
-│  • Отдаёт сборку Solo Leveling по /app/                                       │
-│  • Передаёт запросы API в gateway:8081 внутри Docker-сети                     │
-└────────────────────────────────┬──────────────────────────────────────────────┘
-                                 │ HTTP (внутри docker-сети)
-                                 ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                         API GATEWAY  (✅ ГОТОВ)                               │
-│                    (HTTP → gRPC прокси)                                       │
-│                                                                               │
-│  • Принимает HTTP-запросы от клиентов                                         │
-│  • Проверяет JWT через Auth.ValidateToken                                     │
-│  • RBAC: читает role из токена, RequireRole("admin") на POST /exercises       │
-│  • Rate limiting (Token Bucket на Redis)                                      │
-│  • Проксирует публичные запросы в Auth (register/login/refresh/logout)        │
-│  • GET /users/me объединяет профиль и балл за тренировки                      │
-│  • Проксирует /exercises в Exercises (чтение — user, мутации — admin)         │
-│  • Проксирует /habits в Habits (чтение и мутации — user)                      │
-│  • Проксирует /workouts в Workouts                                            │
-│  • Объединяет топ Leaderboard и имена участников из Auth                     │
-│  • Логирует запросы, собирает метрики                                         │
-└──────────────┬────────────────────────────────────────────────────────────────┘
-               │ gRPC
-               ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                       AUTH SERVICE  (✅ ГОТОВ)                                │
-│                                                                               │
-│  gRPC-методы:                                                                 │
-│  • Register, Login, ValidateToken, RefreshToken, Logout                       │
-│  • GetAccountName, GetAccountNames                                            │
-│                                                                               │
-│  • JWT (HS256) с claims: user_id, role (user|admin)                           │
-│  • Refresh-токены в Redis с rotation                                          │
-│  • RBAC: роль хранится в auth.users, кладётся в токен при логине/refresh      │
-│  • БД: auth_db (PostgreSQL) + Redis (refresh)                                 │
-│  • Порт: :50051                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
 
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                      PROFILES SERVICE  (✅ ГОТОВ)                             │
-│                                                                               │
-│  gRPC-методы:                                                                 │
-│  • GetMyProfile, GetProfile, PatchMyProfile, DeleteMyProfile                  │
-│                                                                               │
-│  • Владеет профилем пользователя (sex, weight, height, birth_date)            │
-│  • Lazy-create: пустая запись создаётся при первом чтении (см. ADR-001)       │
-│  • profile_completed = все 4 поля заполнены                                   │
-│  • user_id из gRPC metadata (ставит Gateway) или из тела запроса              │
-│    для GetProfile (внутренний вызов других сервисов)                          │
-│  • БД: profiles_db (PostgreSQL)                                               │
-│  • Порт: :50052                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                     EXERCISES SERVICE  (✅ ГОТОВ)                             │
-│                                                                               │
-│  gRPC-методы:                                                                 │
-│  • CreateExercise, GetExercise, GetExercises, PatchExercise, DeleteExercise   │
-│                                                                               │
-│  • Справочник упражнений (name, description, difficulty, type)                │
-│  • type immutable, difficulty — snapshot (ADR-008)                            │
-│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)           │
-│  • RBAC: чтение — все авторизованные, мутации — admin-only                    │
-│  • БД: exercises_db (PostgreSQL)                                              │
-│  • Порт: :50053                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                      HABITS SERVICE  (✅ ГОТОВ)                               │
-│                                                                               │
-│  gRPC-методы:                                                                 │
-│  • CreateHabit, GetHabit, GetHabits, PatchHabit, DeleteHabit                  │
-│  • CompleteHabit, UncompleteHabit, GetCompletions                             │
-│                                                                               │
-│  • Личный трекер привычек (ежедневные, без расписаний в MVP)                  │
-│  • Стрик вычисляется на лету — не хранится (ADR-023)                          │
-│  • Отметки/снятия — только сегодня и до 7 дней назад                          │
-│  • Soft delete через deleted_at, идемпотентный DELETE (ADR-007 F-3)           │
-│  • БД: habits_db (PostgreSQL)                                                 │
-│  • Порт: :50054                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                       WORKOUTS SERVICE  (✅ ГОТОВ)                            │
-│                                                                               │
-│  gRPC-методы:                                                                 │
-│  • CreateWorkout, GetWorkout, GetWorkouts, PatchWorkout, DeleteWorkout        │
-│  • CreateWorkoutExercise, GetWorkoutExercises, PatchWorkoutExercise           │
-│  • DeleteWorkoutExercise, GetUserScore, GetTopScores                          │
-│                                                                               │
-│  • Тренировки и упражнения внутри тренировок (ADR-025)                        │
-│  • Получает данные профиля и справочника упражнений по gRPC                   │
-│  • БД: workouts_db (PostgreSQL)                                               │
-│  • Порт: :50055                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                       LEADERBOARD SERVICE  (✅ ГОТОВ)                         │
-│                                                                               │
-│  • GetDaily, GetWeekly, GetMonthly                                            │
-│  • Воркер → Workouts.GetTopScores (gRPC), снимки топов в памяти               │
-│  • Порт: :50056                                                               │
-│  • HTTP: /health, /ready, /metrics (:8080)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
+Gateway объединяет профиль из Profiles и общий балл из Workouts для `GET /users/me`. Для непустого рейтинга он отдельно получает имена участников из Auth. Маршруты и форматы запросов приведены в [разделе Gateway](#gateway-api-gateway).
 
 ### Целевая архитектура
 
-(Статусы: ✅ — реализован, 📋 — в плане. Описана полная архитектура проекта — то, к чему идём.)
+Следующий запланированный этап — Kafka и отдельный сервис Notification. Первый сценарий для проверки асинхронного взаимодействия описан в [ADR-024](docs/adr/024-kafka-notification.md).
 
-```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                          КЛИЕНТЫ (Внешние)                                    │
-│                    Браузер / Мобильное приложение                             │
-└────────────────────────────────┬──────────────────────────────────────────────┘
-                                 │ HTTPS (443)
-                                 ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                      CADDY  (✅ ГОТОВ)                                        │
-│                    (TLS, файлы сайта и reverse proxy)                         │
-│                                                                               │
-│  • Слушает 80 (redirect) и 443 (HTTPS)                                        │
-│  • Автоматический сертификат Let's Encrypt (HTTP-challenge)                   │
-│  • Отдаёт сборку Solo Leveling по /app/                                       │
-│  • Передаёт запросы API в gateway:8081 внутри Docker-сети                     │
-└────────────────────────────────┬──────────────────────────────────────────────┘
-                                 │ HTTP (внутри docker-сети)
-                                 ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                         API GATEWAY                                           │
-│                    (HTTP → gRPC прокси)                                       │
-│                                                                               │
-│  ✅ Функции:                                                                  │
-│  • Принимает HTTP-запросы от клиентов                                         │
-│  • Для публичных эндпоинтов (/register, /login, /refresh, /logout)            │
-│    → проксирует в Auth                                                        │
-│  • Для защищённых эндпоинтов:                                                 │
-│    1. Вызывает Auth.ValidateToken() → получает user_id                        │
-│    2. Добавляет user_id в gRPC-метаданные                                     │
-│    3. Проксирует запрос в нужный сервис                                       │
-│  • Преобразует gRPC-ответы в HTTP-ответы                                      │
-│  • Circuit Breaker + Retry на gRPC-клиентах (ADR-020)                         │
-│  • Собирает метрики (Prometheus)                                              │
-│  • Логирует запросы (Loki)                                                    │
-│                                                                               │
-│  🔀 Маршруты:                                                                 │
-│  POST   /register               → Auth.Register                               │
-│  POST   /login                  → Auth.Login                                  │
-│  POST   /refresh                → Auth.RefreshToken                           │
-│  POST   /logout                 → Auth.Logout                                 │
-│  GET    /users/me               → Profiles.GetMyProfile                       │
-│                                 + Workouts.GetUserScore                       │
-│  PATCH  /users/me               → Profiles.PatchMyProfile                     │
-│  DELETE /users/me               → Profiles.DeleteMyProfile                    │
-│  GET    /exercises              → Exercises.GetExercises                      │
-│  POST   /exercises              → Exercises.CreateExercise (admin)            │
-│  GET    /habits                 → Habits.GetHabits                            │
-│  GET    /habits/{id}            → Habits.GetHabit                             │
-│  POST   /habits                 → Habits.CreateHabit                          │
-│  PATCH  /habits/{id}            → Habits.PatchHabit                           │
-│  DELETE /habits/{id}            → Habits.DeleteHabit                          │
-│  POST   /habits/{id}/complete   → Habits.CompleteHabit                        │
-│  DELETE /habits/{id}/complete   → Habits.UncompleteHabit                      │
-│  GET    /habits/{id}/completions → Habits.GetCompletions                      │
-│  GET    /workouts               → Workouts.GetWorkouts                        │
-│  GET    /workouts/{id}          → Workouts.GetWorkout                         │
-│  POST   /workouts               → Workouts.CreateWorkout                      │
-│  PATCH  /workouts/{id}          → Workouts.PatchWorkout                       │
-│  DELETE /workouts/{id}          → Workouts.DeleteWorkout                      │
-│  POST   /workouts/{id}/exercises → Workouts.CreateWorkoutExercise             │
-│  GET    /workouts/{id}/exercises → Workouts.GetWorkoutExercises               │
-│  PATCH  /workouts/{id}/exercises/{eid} → Workouts.PatchWorkoutExercise        │
-│  DELETE /workouts/{id}/exercises/{eid} → Workouts.DeleteWorkoutExercise       │
-│  GET    /leaderboard/daily     → Leaderboard.GetDaily                         │
-│  GET    /leaderboard/weekly    → Leaderboard.GetWeekly                        │
-│  GET    /leaderboard/monthly   → Leaderboard.GetMonthly                       │
-│    Для непустого топа этих маршрутов → Auth.GetAccountNames                   │
-└────────────┬──────────────────────────┬──────────────────────────┬────────────┘
-             │                          │                          │
-             │ gRPC                     │ gRPC                     │ gRPC
-             ▼                          ▼                          ▼
-┌────────────────────────┐ ┌────────────────────────┐ ┌────────────────────────┐
-│   AUTH SERVICE         │ │  PROFILES SERVICE      │ │  EXERCISES SERVICE     │
-│   (✅ ГОТОВ)           │ │   (✅ ГОТОВ)           │ │  (✅ ГОТОВ)            │
-│                        │ │                        │ │                        │
-│  gRPC-методы:          │ │  gRPC-методы:          │ │  gRPC-методы:          │
-│  • Register            │ │  • GetMyProfile        │ │  • GetExercises        │
-│  • Login               │ │  • GetProfile          │ │  • CreateExercise      │
-│  • ValidateToken       │ │  • PatchMyProfile      │ │                        │
-│  • RefreshToken        │ │  • DeleteMyProfile     │ │                        │
-│  • Logout              │ │                        │ │                        │
-│                        │ │                        │ │                        │
-│  БД: auth_db + Redis   │ │  БД: profiles_db       │ │  БД: exercises_db      │
-│  (PG users, Redis      │ │                        │ │                        │
-│   refresh tokens)      │ │                        │ │                        │
-│                        │ │                        │ │                        │
-│  Порт: :50051          │ │  Порт: :50052          │ │  Порт: :50053          │
-└────────────────────────┘ └────────────────────────┘ └────────────────────────┘
-             │                          │                          │
-             │ gRPC                     │ gRPC                     │ gRPC
-             ▼                          ▼                          ▼
-┌────────────────────────┐ ┌────────────────────────┐ ┌────────────────────────┐
-│   HABITS SERVICE       │ │  WORKOUTS              │ │  LEADERBOARD           │
-│   (✅ ГОТОВ)           │ │  SERVICE               │ │  SERVICE               │
-│                        │ │  (✅ ГОТОВ)            │ │  (✅ ГОТОВ)            │
-│  gRPC-методы:          │ │                        │ │                        │
-│  • GetHabits           │ │  gRPC-методы:          │ │  gRPC-методы:          │
-│  • GetHabit            │ │  • GetWorkouts         │ │  • GetDaily            │
-│  • CreateHabit         │ │  • GetWorkout          │ │  • GetWeekly           │
-│  • PatchHabit          │ │  • CreateWorkout       │ │  • GetMonthly          │
-│  • DeleteHabit         │ │  • PatchWorkout        │ │                        │
-│  • CompleteHabit       │ │  • DeleteWorkout       │ │  Снимки в памяти       │
-│  • UncompleteHabit     │ │  • CreateWorkout       │ │  Воркер вызывает       │
-│  • GetCompletions      │ │    Exercise            │ │  Workouts по gRPC      │
-│                        │ │  • GetWorkout          │ │  GetTopScores          │
-│  БД: PostgreSQL        │ │    Exercises           │ │                        │
-│  └── habits_db         │ │  • PatchWorkout        │ │                        │
-│      ├── habits        │ │    Exercise            │ │  Порт: :50056          │
-│      └── habit_        │ │  • DeleteWorkout       │ │                        │
-│          completions   │ │    Exercise            │ │                        │
-│                        │ │  • GetUserScore        │ │                        │
-│  Порт: :50054          │ │  БД: PostgreSQL        │ │                        │
-│                        │ │  └── workouts_db       │ │                        │
-│                        │ │      └── workouts      │ │                        │
-│                        │ │      └── workout_      │ │                        │
-│                        │ │          exercises     │ │                        │
-│                        │ │  • GetTopScores        │ │                        │
-│                        │ │  Порт: :50055          │ │                        │
-└────────────────────────┘ └────────────────────────┘ └────────────────────────┘
-
-┌─────────────────────┐    события    ┌────────────────────────┐
-│ KAFKA (📋 В ПЛАНЕ)  │ ────────────► │ NOTIFICATION SERVICE   │
-└─────────────────────┘               │ (📋 В ПЛАНЕ)           │
-                                      └────────────────────────┘
+```text
+┌──────────────────────────────────────────────────────────┐
+│ Habits: сохраняет отметку о выполнении                   │
+└──────────────────────────────────────────────────────────┘
+       │ habit.completed
+       ▼
+┌──────────────────────────────────────────────────────────┐
+│ Kafka (в плане)                                          │
+│ Топик habits.events                                      │
+└──────────────────────────────────────────────────────────┘
+       │ чтение события
+       ▼
+┌──────────────────────────────────────────────────────────┐
+│ Notification (в плане)                                   │
+│ Отправка уведомления и учёт обработанных событий         │
+└──────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────┐
+│ Telegram: чат администратора в первой итерации           │
+└──────────────────────────────────────────────────────────┘
 ```
 
 ## Инфраструктурные компоненты
@@ -932,51 +762,19 @@ orange-team-microservices/
 - **Alerting:** Alertmanager → Telegram через Cloudflare WARP (обход блокировки РФ) — см. [ADR-017](docs/adr/017-alerting.md)
 - **Сетевая безопасность:** внутренние порты привязаны к `127.0.0.1`, ufw (только 22/80/443), fail2ban на SSH — см. [ADR-016](docs/adr/016-network-security.md)
 
-### План (после реализации остальных сервисов)
+### Потоки мониторинга и логов
 
+```text
+HTTP-метрики сервисов ──► Prometheus ◄── node-exporter
+                              │              ▲
+                              │              └── backup.prom
+                              ├──► Grafana
+                              └──► Alertmanager ──► WARP ──► Telegram
+
+Логи контейнеров ──► Promtail ──► Loki ──► Grafana
 ```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                    ИНФРАСТРУКТУРА (Docker Compose)                            │
-├───────────────────────────────────────────────────────────────────────────────┤
-│                                                                               │
-│  🔷 PostgreSQL Контейнеры:                                                    │
-│  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  postgres-auth     (порт 5432)  → auth_db                    │             │
-│  │  postgres-profiles (порт 5433)  → profiles_db                │             │
-│  │  postgres-exercises (порт 5434) → exercises_db               │             │
-│  │  postgres-habits   (порт 5435)  → habits_db                  │             │
-│  │  postgres-workouts (порт 5436)  → workouts_db                │             │
-│  └──────────────────────────────────────────────────────────────┘             │
-│                                                                               │
-│  🔷 Redis Контейнеры:                                                         │
-│  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  redis-auth        (порт 6379)  → refresh-токены (Auth)      │             │
-│  │  redis-gateway     (порт 6380)  → rate limiting (Gateway)    │             │
-│  └──────────────────────────────────────────────────────────────┘             │
-│                                                                               │
-│  🔷 HTTPS-терминация:                                                         │
-│  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  Caddy (80, 443) → файлы /app/ и прокси API в Gateway        │             │
-│  └──────────────────────────────────────────────────────────────┘             │
-│                                                                               │
-│  🔷 Мониторинг и логирование:                                                 │
-│  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  Prometheus (порт 9090)  → сбор метрик                       │             │
-│  │  Grafana    (порт 3000)  → визуализация                      │             │
-│  │  Loki       (порт 3100)  → хранение логов                    │             │
-│  │  Promtail   (порт 9080)  → сбор логов из контейнеров         │             │
-│  └──────────────────────────────────────────────────────────────┘             │
-│                                                                               │
-│  🔷 Миграции:                                                                 │
-│  ┌──────────────────────────────────────────────────────────────┐             │
-│  │  migrate-auth     → для auth_db                              │             │
-│  │  migrate-profiles → для profiles_db                          │             │
-│  │  migrate-exercises → для exercises_db                        │             │
-│  │  migrate-habits   → для habits_db                            │             │
-│  │  migrate-workouts → для workouts_db                          │             │
-│  └──────────────────────────────────────────────────────────────┘             │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
+
+Prometheus добавляет окружение к алертам. В Telegram уведомления с компьютера помечены `[LOCAL]`, а с сервера — `[PROD]`. См. [настройку алертов](#управление-alertmanager).
 
 ## Сводная таблица портов
 
@@ -1003,10 +801,15 @@ orange-team-microservices/
 | **Redis Auth** | Refresh-токены | TCP | `6379` | `6379` | — | Только для Auth Service |
 | **Redis Gateway** | Rate limiting | TCP | `6379` | `6380` | — | Только для Gateway Service |
 | **Prometheus** | Метрики | HTTP | `9090` | `9090` | — | Только в Docker |
+| **Alertmanager** | Алерты | HTTP | `9093` | `9093` | — | Доступ с хоста через loopback |
+| **node-exporter** | Метрики хоста | HTTP | `9100` | `9100` | — | Доступ с хоста через loopback |
 | **Grafana** | Визуализация | HTTP | `3000` | `3000` | — | Только в Docker |
 | **Loki** | Логи | HTTP | `3100` | `3100` | — | Только в Docker |
+| **Promtail** | Сбор логов | HTTP | `9080` | — | — | Внутри Docker-сети |
+| **WARP** | Прокси для Telegram | SOCKS5 | `1080` | `1080` | — | Доступ с хоста через loopback |
 | **Caddy** | Сайт и API | HTTPS | `443` | `443` | — | Публичный домен, см. [ADR-015](docs/adr/015-https-caddy.md) |
 | **Caddy** | HTTP | HTTP | `80` | `80` | — | Публичный домен перенаправляет на HTTPS. Локально используется HTTP |
+| **Vite** | Разработка фронтенда | HTTP | — | — | `5173` | `task frontend:run`. Playwright запускает свой Vite на `5174` |
 
 ### Логика смещения портов
 
@@ -1023,11 +826,11 @@ orange-team-microservices/
 
 ## Разработка
 
-### Локальный запуск (без Docker)
+### Локальный запуск сервисов на хосте
 
 Для разработки можно запускать сервисы локально. Порты сдвинуты на **+10** относительно Docker, чтобы не конфликтовать с контейнерами (подробнее — в разделе «Сводная таблица портов»).
 
-Каждый `<svc>:run` сам поднимает свои зависимости (PostgreSQL, Redis, прогоняет миграции). Перед запуском один раз сгенерировать сертификаты:
+Команды `<svc>:run` запускают Go-процессы на хосте и поднимают нужные PostgreSQL и Redis в Docker. Команды сервисов с БД также применяют миграции. Зависимые Go-сервисы запускайте отдельно. Перед запуском один раз сгенерируйте сертификаты:
 
 ```bash
 task gen-certs
@@ -1091,7 +894,7 @@ gRPC `localhost:50066`, HTTP `localhost:8096`. Сначала запусти Wor
 
 **Когда НЕ использовать:**
 - Если в БД есть важные данные (они будут безвозвратно удалены).
-- Если нужно просто перезапустить сервис — используй `task docker-down` (без `-v`) или `task auth:restart`.
+- Для перезапуска одного сервиса в Docker используйте, например, `docker compose --env-file .env -f infra/compose.app.yml restart auth`.
 
 ### Управление зависимостями (vendor)
 
@@ -1323,7 +1126,7 @@ curl http://localhost:8084/metrics
 
 - Протокол: gRPC
 
-- gRPC-методы: `CreateWorkout`, `GetWorkout`, `GetWorkouts`, `PatchWorkout`, `DeleteWorkout`, `CreateWorkoutExercise`, `GetWorkoutExercises`, `PatchWorkoutExercise`, `DeleteWorkoutExercise`, `GetUserScore`
+- gRPC-методы: `CreateWorkout`, `GetWorkout`, `GetWorkouts`, `PatchWorkout`, `DeleteWorkout`, `CreateWorkoutExercise`, `GetWorkoutExercises`, `PatchWorkoutExercise`, `DeleteWorkoutExercise`, `GetUserScore`, `GetTopScores`
 
 - Порт: 50055
 
@@ -1331,8 +1134,9 @@ curl http://localhost:8084/metrics
 
 - **Lifecycle** (см. [ADR-025](docs/adr/025-workouts.md)):
   - Тренировка создаётся в статусе `planned`, переходы статусов проверяет Workouts.
+  - Интенсивность можно установить, изменить или сбросить, если итоговый статус тренировки — `completed`. Один `PATCH` может завершить тренировку и сразу поставить оценку. Попытка изменить интенсивность при другом итоговом статусе возвращает `400`.
   - Profiles предоставляет данные для персонального коэффициента, Exercises — тип и сложность упражнения.
-  - Gateway передаёт `user_id` в gRPC metadata. `GetUserScore` возвращает суммарный балл для `GET /users/me`.
+  - Gateway передаёт `user_id` в gRPC metadata. `GetUserScore` возвращает суммарный балл для `GET /users/me`, а `GetTopScores` отдаёт Leaderboard топ за период.
 
 - Команды:
 
@@ -1395,7 +1199,7 @@ curl http://localhost:8085/metrics
 
 - БД: нет (Gateway не хранит данные)
 
-- Зависимости: требует запущенного Auth Service для валидации токенов и Redis (свой инстанс) для rate limiting.
+- Зависимости: Auth для валидации токенов, отдельный Redis для rate limiting и gRPC-клиенты Profiles, Exercises, Habits, Workouts и Leaderboard.
 
 - Rate limiting: Token Bucket на Redis. Лимиты:
   - `/login` — 5 попыток в минуту
@@ -1420,7 +1224,7 @@ Gateway предоставляет три служебных HTTP-эндпоин
 | Эндпоинт | Назначение | Ответ |
 |----------|------------|-------|
 | `/health` | Liveness — процесс жив | `{"status":"ok","service":"gateway"}` |
-| `/ready` | Readiness — зависимости доступны (Redis + Auth + Profiles + Exercises + Habits) | `{"status":"ok","checks":{"redis":"ok","auth":"ok","profiles":"ok","exercises":"ok","habits":"ok"}}` или `503` |
+| `/ready` | Readiness — доступны Redis и шесть gRPC-сервисов | `{"status":"ok","checks":{"redis":"ok","auth":"ok","profiles":"ok","exercises":"ok","habits":"ok","workouts":"ok","leaderboard":"ok"}}` или `503` |
 | `/metrics` | Prometheus-метрики | text/plain |
 
 **Проверка:**
@@ -1434,7 +1238,7 @@ curl http://localhost:8081/metrics
 Если любая из зависимостей недоступна, `/ready` вернёт `503`:
 
 ```json
-{"status":"not_ready","checks":{"redis":"ok","auth":"fail: auth connection state: TransientFailure","profiles":"ok","exercises":"ok","habits":"ok"}}
+{"status":"not_ready","checks":{"redis":"ok","auth":"fail: auth connection state: TransientFailure","profiles":"ok","exercises":"ok","habits":"ok","workouts":"ok","leaderboard":"ok"}}
 ```
 
 > 💡 `/health` используется Docker healthcheck'ом. `/ready` — для внешнего балансировщика (не направлять трафик в инстанс, пока он не готов).
@@ -1518,7 +1322,7 @@ curl http://localhost:8081/metrics
 | `POST /logout` | Refresh cookie, пустое тело | `200`, `{"status":"logged out"}` и удаление cookie через `Set-Cookie` |
 | `GET /account/me` | `Authorization: Bearer <access_token>` | `200`, имя текущего аккаунта в JSON, например `{"full_name":"Мария Иванова"}` |
 
-**Несовместимое изменение.** URL сохранены. После деплоя клиенты должны сохранять refresh-токен из `Set-Cookie` и передавать его только в cookie `refresh_token`. Контракт gRPC Auth сохраняет пару токенов.
+**Изменение в `v1.0.0`.** URL сохранены. Клиенты HTTP API сохраняют refresh-токен из `Set-Cookie` и передают его в cookie `refresh_token`. Контракт gRPC Auth сохраняет пару токенов.
 
 Gateway устанавливает `HttpOnly`, `SameSite=Lax` и `Path=/`. На сервере также устанавливается `Secure`. Атрибут `HttpOnly` закрывает доступ из JavaScript. Для защищённых запросов клиент использует access-токен из JSON.
 
@@ -1528,7 +1332,7 @@ Gateway устанавливает `HttpOnly`, `SameSite=Lax` и `Path=/`. На 
 
 #### OpenAPI-контракт Gateway
 
-Спецификация [OpenAPI 3](api/openapi/gateway.json) описывает HTTP-маршруты,
+Спецификация [OpenAPI 3.1.1](api/openapi/gateway.json) описывает HTTP-маршруты,
 которые использует веб-приложение. Она генерируется из Swagger-комментариев
 обработчиков Gateway и Go DTO.
 
@@ -1542,6 +1346,15 @@ task gateway:openapi
 Команда сохраняет результат в `api/openapi/gateway.json`. Если меняешь
 HTTP-контракт, обнови спецификацию в том же PR. CI повторяет генерацию
 и проверяет совпадение с файлом в Git.
+
+После обновления OpenAPI перегенерируйте [TypeScript-типы Gateway](frontend/src/gateway-api.d.ts) из корня репозитория.
+
+```bash
+npm --prefix frontend/tools/openapi ci
+npm --prefix frontend run generate:api-types
+```
+
+Frontend CI сравнивает сгенерированный файл с версией в Git, включая комментарии.
 
 Для просмотра спецификации в Swagger UI запусти из корня репозитория
 следующую команду.
@@ -1810,7 +1623,7 @@ docker logs caddy --tail 50
 15 минут:
 
 1. Купить домен у регистратора.
-2. Настроить A-запись на `136.234.4.93`.
+2. Настроить A-запись на публичный IP сервера.
 3. Обновить `DOMAIN` в корневом `.env.enc` и `GATEWAY_AUTH_TRUSTED_ORIGINS` в `services/gateway/.env.enc`. Для Gateway укажите новый origin со схемой `https://`. См. [порядок обновления окружения](#обновление-env-на-сервере-sops--age).
 4. Обновить `BASE_URL` в задаче `smoke-test` в [ci-cd.yml](.github/workflows/ci-cd.yml), затем отправить изменения через PR.
 
@@ -1898,7 +1711,7 @@ Gateway ходит к Auth/Profiles/Exercises с `GRPC_CLIENT_TLS_MODE=insecure`
 
 С локальной машины (не с сервера):
 ```bash
-nmap -Pn -p 22,80,443,3000,3100,50051,50052,50053,5432,5433,5434,6379,6380,8080,8081,8082,8083,9090 136.234.4.93
+nmap -Pn -p 22,80,443,3000,3100,50051,50052,50053,50054,50055,50056,5432,5433,5434,5435,5436,6379,6380,8080,8081,8082,8083,8084,8085,8086,9090,9093,9100,1080 server.example
 ```
 
 Ожидаемо: `open` только для 22, 80, 443. Остальные — `filtered`.
@@ -1906,10 +1719,10 @@ nmap -Pn -p 22,80,443,3000,3100,50051,50052,50053,5432,5433,5434,6379,6380,8080,
 ### Ручная работа с сервером
 
 Если нужен доступ к внутренним сервисам (посмотреть метрики, зайти в psql):
-- **PostgreSQL:** `docker compose exec postgres-auth psql -U test -d auth_db`
-- **Redis:** `docker compose exec redis-auth redis-cli -a $REDIS_PASSWORD`
+- **PostgreSQL Auth:** `task auth:psql`
+- **Redis Auth:** `task auth:redis`
 - **Метрики:** `curl http://localhost:8080/metrics` (с самого сервера)
-- **Prometheus UI:** через SSH-туннель: `ssh -L 9090:localhost:9090 root@136.234.4.93`, потом `http://localhost:9090` в браузере.
+- **Prometheus UI:** через SSH-туннель: `ssh -L 9090:localhost:9090 user@server.example`, потом `http://localhost:9090` в браузере. В примерах замените `user` и `server.example` своими настройками доступа.
 
 ## CI/CD и деплой
 
@@ -1931,9 +1744,8 @@ Prometheus, Alertmanager, node-exporter, Grafana, Loki, Promtail, Caddy и Cloud
 > ⚠️ **На 512 МБ стек не запустится.** Docker daemon, Prometheus,
 > Grafana и Loki вместе съедают ~800–1200 МБ. На слабом сервере
 > система уходит в swap, OOM killer убивает контейнеры, деплой
-> тормозит. Если бюджет ограничен — отключай мониторинг
-> (`task monitoring-down`, `task logging-down`), это самая тяжёлая
-> часть стека.
+> тормозит. Для локальной работы только с API используйте `task app-up`.
+> Он запускает сервисы приложения, базы и Redis с миграциями.
 
 **Требуется:** Ubuntu 22.04+ (или другой Linux с ядром 5.x+), Docker 24+,
 Docker Compose v2.24+, SSH-доступ для деплоя.
@@ -1941,13 +1753,13 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 **Проверено на:** Selectel VDS (8 ГБ / 4 vCPU).
 Подходит любой VPS с указанными характеристиками.
 
-> 💡 Полная архитектура (7 сервисов, 7 PostgreSQL) потребует **16 ГБ RAM / 4-6 vCPU / 200+ ГБ NVMe**. Подробнее — [ADR-013](docs/adr/013-infrastructure-requirements.md).
+> Оценки ресурсов для дальнейшего роста приведены в [ADR-013](docs/adr/013-infrastructure-requirements.md).
 
 ### Триггеры
 
 - **Pull Request в `main`** → проверки и сборка в CI.
 - **Push в `main`** → CI, затем деплой затронутых сервисов, инфраструктуры или фронтенда (см. [ADR-021](docs/adr/021-independent-deployment.md)).
-- **Push тега `v*`** (например, `v0.1.0`) → деплой всех семи сервисов и фронтенда. Образы сервисов получают дополнительный тег релиза.
+- **Push нового тега `v*`** → деплой всех семи сервисов и фронтенда. Образы сервисов получают дополнительный тег релиза. См. [порядок выпуска](#выпуск-релиза).
 
 ### CI (Continuous Integration)
 
@@ -1994,6 +1806,8 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 На сервере [scripts/deploy-frontend.sh](scripts/deploy-frontend.sh) распаковывает сборку в отдельный каталог `frontend/dist/releases/<run-id>-<attempt>/site/`. После проверки `index.html` и каталога `assets/` скрипт атомарно заменяет ссылку `frontend/dist/current`. Compose монтирует её родительский каталог как `/srv/frontend`, поэтому Caddy читает активную сборку по пути `/srv/frontend/current`. Когда меняется только фронтенд, Caddy продолжает работать с тем же томом.
 
+Скрипт сравнивает номер запуска GitHub Actions и номер попытки с уже опубликованными сборками. Запоздавший запуск пропускается даже после ручного отката `current`.
+
 Для публичного сайта в `services/gateway/.env.enc` должны быть зашифрованы настройки Gateway для HTTPS. `DOMAIN` задаётся отдельно в корневом `.env.enc`.
 
 ```dotenv
@@ -2028,7 +1842,7 @@ readlink frontend/dist/current
 
 Для деплоя используются секреты репозитория (Settings → Secrets and variables → Actions):
 
-> 💡 Для релизов semver (`git push origin v0.1.0`) дополнительные секреты не нужны — используются те же `SERVER_*` и `SOPS_AGE_KEY`. См. [ADR-021](docs/adr/021-independent-deployment.md).
+> Для релизов по тегам используются те же `SERVER_*` и `SOPS_AGE_KEY`. См. [ADR-021](docs/adr/021-independent-deployment.md).
 
 | Секрет | Назначение |
 |--------|------------|
@@ -2064,7 +1878,9 @@ curl https://sololevelingms.duckdns.org/health   # Gateway
 **Health остальных сервисов и Prometheus UI** — внутренние порты привязаны к `127.0.0.1`, снаружи закрыты. Доступ через SSH-туннель:
 
 ```bash
-ssh -L 9090:localhost:9090 -L 8080:localhost:8080 -L 8082:localhost:8082 -L 8083:localhost:8083 -L 8084:localhost:8084 -L 8085:localhost:8085 root@<SERVER_HOST>
+ssh -L 9090:localhost:9090 -L 8080:localhost:8080 -L 8082:localhost:8082 \
+  -L 8083:localhost:8083 -L 8084:localhost:8084 -L 8085:localhost:8085 \
+  -L 8086:localhost:8086 user@server.example
 ```
 
 Потом в отдельных терминалах или браузере:
@@ -2079,7 +1895,7 @@ ssh -L 9090:localhost:9090 -L 8080:localhost:8080 -L 8082:localhost:8082 -L 8083
 
 ### Обновление `.env` на сервере (SOPS + age)
 
-Семь файлов `.env` (корневой + по одному на сервис) **не хранятся в git** (в `.gitignore`), но их **зашифрованные версии** (`.env.enc`) коммитятся. CD расшифровывает их при деплое. Никаких `nano` на сервере — все изменения проходят через git, ревью и CI/CD.
+В Git хранятся зашифрованные версии восьми файлов `.env`: корневого и по одному на каждый из семи сервисов. CD расшифровывает их при деплое. Изменения серверных настроек проходят через Git, ревью и CI/CD.
 
 **Структура в репозитории:**
 
@@ -2416,7 +2232,7 @@ rclone lsf -R selectel:orange-team-backups
 
 После успешного бэкапа скрипт пишет в `backup-metrics/backup.prom` Unix-timestamp последнего успешного запуска. Директория монтируется в node-exporter через `--collector.textfile.directory`, метрика `backup_last_success_timestamp` доступна Prometheus.
 
-Алерт `BackupTooOld` сработает, если бэкап старше 36 часов. Алерт `BackupMetricMissing` — если метрика пропала совсем. См. [ADR-017](docs/adr/017-alerting.md).
+Алерт `BackupTooOld` сработает, если возраст последнего успешного бэкапа превышает 36 часов в течение 5 минут. `BackupMetricMissing` сработает, если Prometheus 15 минут не видит метрику. Для `[LOCAL]` проверьте наличие локального `backup-metrics/backup.prom`. Для `[PROD]` проверьте цель `node` в Prometheus, наличие файла на сервере и `/var/log/backup.log`. См. [ADR-017](docs/adr/017-alerting.md).
 
 Проверить метрику:
 ```bash
@@ -2486,7 +2302,7 @@ docker exec -it auth-postgres psql -U test -d auth_restore -c "SELECT COUNT(*) F
 ### Настройка cron (одноразово, при первом деплое)
 
 ```bash
-ssh root@<SERVER_HOST>
+ssh user@server.example
 crontab -e
 # Добавить строку:
 # 0 3 * * * /root/projects/orange-team-microservices/scripts/backup-db.sh >> /var/log/backup.log 2>&1
@@ -2519,7 +2335,7 @@ task test
 task test-integration
 ```
 
-Считает покрытие только по integration-пакетам: `pkg/postgres`, `pkg/ratelimit`, все `infrastructure/*_repo`.
+Запускает интеграционные тесты `pkg/postgres`, `pkg/ratelimit`, PostgreSQL-репозиториев и Redis-репозитория Auth. Точный список задан в `INTEGRATION_PACKAGES` в Taskfile.
 
 ### HTML-отчёт покрытия (по юнит-тестам)
 ```bash
@@ -2530,7 +2346,7 @@ task test-cover
 
 ### Что не покрывается
 
-Пакеты обвязки (точки входа, конфиги, DI-сборка, сгенерированный код) и тонкие обёртки — unit-тестами не покрываются. Полный список — в `COVERAGE_EXCLUDE` в `Taskfile.yml` и в [ADR-022](docs/adr/022-testing-strategy.md).
+Из отчёта о покрытии юнит-тестами исключаются точки входа, конфиги, сборка зависимостей, сгенерированный код и другие пакеты из `UNIT_COVERAGE_EXCLUDE` в `Taskfile.yml`. Стратегия тестирования описана в [ADR-022](docs/adr/022-testing-strategy.md).
 
 ### Postman-коллекции
 
@@ -2553,10 +2369,12 @@ Postman-тесты разбиты по сервисам. `Setup` регистр�
 
 **Автоматический прогон (Newman + Docker):**
 
-Запустить всё одной командой (поднимет Docker-стек, прогонит тесты, погасит стек):
+Поднять контейнеры приложения и прогнать все коллекции:
 ```bash
 task postman
 ```
+
+Если Gateway уже работал перед запуском, задача оставляет контейнеры приложения запущенными. Если Gateway был остановлен, задача останавливает контейнеры приложения после прогона.
 
 При выборочном прогоне перечисли нужные коллекции в порядке запуска. Для свежего пользователя и токенов укажи `setup` явно:
 ```bash
@@ -2654,6 +2472,8 @@ task postman -- setup auth rate_limit
 
 Playwright запускает Vite на `127.0.0.1:5174` и подменяет ответы Gateway. Браузерные тесты можно запускать без Docker и PostgreSQL. Они покрывают сессию, рейтинг, профиль, каталог упражнений, привычки и тренировки. Раздачу готовых файлов и проксирование к реальному Gateway проверяйте [через Caddy](#локальная-проверка-через-caddy).
 
+В [Frontend CI](.github/workflows/frontend-ci.yml) Playwright запускается в Chrome. При падении откройте запуск в GitHub Actions и скачайте артефакт `playwright-report` с HTML-отчётом и трассировками упавших тестов.
+
 Для запуска из корня проекта установите зависимости и Chromium.
 
 ```bash
@@ -2747,7 +2567,7 @@ task <service-name>:migrate-create -- create_users_table
 | `GRAFANA_PORT` | `3000` | Порт Grafana на хосте |
 | `GRAFANA_PASSWORD` | `admin` | Пароль администратора Grafana |
 | `LOKI_PORT` | `3100` | Порт Loki на хосте |
-| `NODE_EXPORTER_PORT` | `9100` | Порт node-exporter на хосте (только локально) |
+| `NODE_EXPORTER_PORT` | `9100` | Порт node-exporter на loopback-интерфейсе хоста |
 | `ALERTMANAGER_PORT` | `9093` | Порт Alertmanager на хосте |
 | `TELEGRAM_BOT_TOKEN` | — | Токен Telegram-бота (от `@BotFather`). Секрет, в `.env.enc` |
 | `TELEGRAM_CHAT_ID` | — | chat_id получателя уведомлений. Узнать: `https://api.telegram.org/bot<TOKEN>/getUpdates` |
@@ -2812,6 +2632,20 @@ task <service-name>:migrate-create -- create_users_table
 | `RATE_LIMIT_DEFAULT_BURST` | `60` | Вместимость ведра |
 | `RATE_LIMIT_DEFAULT_INTERVAL` | `1m` | Период восстановления |
 | `GRPC_CLIENT_TLS_MODE` | `insecure` | Режим TLS для исходящих gRPC-соединений (`disabled` / `insecure` / `verify`) |
+
+### `services/profiles/.env`
+
+Шаблон — [services/profiles/.env.example](services/profiles/.env.example).
+
+| Переменная | Значение в шаблоне | Назначение |
+|------------|--------------------|------------|
+| `GRPC_PORT` | `:50052` | Порт gRPC-сервера в контейнере |
+| `HTTP_PORT` | `:8080` | Порт проверок состояния и метрик в контейнере |
+| `POSTGRES_HOST` | `postgres-profiles` | Адрес PostgreSQL в Docker-сети |
+| `POSTGRES_DB` | `profiles_db` | База профилей |
+| `POSTGRES_TIMEOUT` | `30s` | Таймаут операций с PostgreSQL |
+
+Настройки TLS, логирования и учётных данных PostgreSQL заданы в шаблоне.
 
 ### `services/exercises/.env`
 
