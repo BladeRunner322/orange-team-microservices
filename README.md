@@ -1990,7 +1990,7 @@ Docker Compose v2.24+, SSH-доступ для деплоя.
 
 ### Деплой фронтенда
 
-[CI/CD](.github/workflows/ci-cd.yml) собирает фронтенд при изменениях в `frontend/` или `ci-cd.yml` в `main`, а также при пуше тега `v*`. В GitHub Actions команда `npm ci` устанавливает зависимости, а `npm run build` создаёт `frontend/dist`. На сервер по SCP приходит архив `frontend-<run-id>-<attempt>.tar.gz` в `frontend/dist/incoming/`.
+[CI/CD](.github/workflows/ci-cd.yml) собирает фронтенд при изменениях в `frontend/`, `scripts/deploy-frontend.sh` или `ci-cd.yml` в `main`, а также при пуше тега `v*`. В GitHub Actions команда `npm ci` устанавливает зависимости, а `npm run build` создаёт `frontend/dist`. На сервер по SCP приходит архив `frontend-<run-id>-<attempt>.tar.gz` в `frontend/dist/incoming/`.
 
 На сервере [scripts/deploy-frontend.sh](scripts/deploy-frontend.sh) распаковывает сборку в отдельный каталог `frontend/dist/releases/<run-id>-<attempt>/site/`. После проверки `index.html` и каталога `assets/` скрипт атомарно заменяет ссылку `frontend/dist/current`. Compose монтирует её родительский каталог как `/srv/frontend`, поэтому Caddy читает активную сборку по пути `/srv/frontend/current`. Когда меняется только фронтенд, Caddy продолжает работать с тем же томом.
 

@@ -3,9 +3,11 @@ set -euo pipefail
 
 mode=${1:-}
 release_id=${2:-}
-if ! { [[ "$mode" == publish && "$#" -eq 2 && "$release_id" =~ ^[0-9]+-[0-9]+$ ]] ||
+run_number=${3:-}
+if ! { [[ "$mode" == publish && "$#" -eq 3 &&
+          "$release_id" =~ ^[0-9]+-[0-9]+$ && "$run_number" =~ ^[0-9]+$ ]] ||
        [[ "$mode" == rollback && "$#" -eq 1 ]]; }; then
-  echo "Usage: deploy-frontend.sh publish RUN_ID-ATTEMPT | rollback" >&2
+  echo "Usage: deploy-frontend.sh publish RUN_ID-ATTEMPT RUN_NUMBER | rollback" >&2
   exit 2
 fi
 
@@ -32,12 +34,29 @@ if [[ "$mode" == publish ]]; then
     echo "Frontend is already active: $target"
     exit 0
   fi
+  archive="incoming/frontend-$release_id.tar.gz"
+  attempt=${release_id##*-}
+
+  # Порядок публикаций сохраняется и при ручном откате current.
+  latest_order=$(
+    find releases -mindepth 2 -maxdepth 2 -type f -name order -exec cat {} + |
+      sort -t- -k1,1n -k2,2n | tail -n 1
+  )
+  if [[ -n "$latest_order" ]]; then
+    IFS=- read -r latest_run latest_attempt <<< "$latest_order"
+    if (( 10#$run_number < 10#$latest_run ||
+          (10#$run_number == 10#$latest_run && 10#$attempt < 10#$latest_attempt) )); then
+      rm -f -- "$archive"
+      echo "Skipping stale frontend release: $release_id"
+      exit 0
+    fi
+  fi
+
   if [[ -e "$release" ]]; then
     echo "Release already exists: $release" >&2
     exit 1
   fi
 
-  archive="incoming/frontend-$release_id.tar.gz"
   mkdir -p "$work/release/site"
   tar -xzf "$archive" -C "$work/release/site"
   if [[ ! -s "$work/release/site/index.html" || ! -d "$work/release/site/assets" ]]; then
@@ -47,6 +66,7 @@ if [[ "$mode" == publish ]]; then
 
   # Ссылка на предыдущую версию хранится рядом с сайтом, вне корня Caddy.
   printf '%s\n' "$active" > "$work/release/previous"
+  printf '%s-%s\n' "$run_number" "$attempt" > "$work/release/order"
   mv -T -- "$work/release" "$release"
 else
   previous="${active%/site}/previous"

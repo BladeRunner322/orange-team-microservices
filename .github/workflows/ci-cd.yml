@@ -169,6 +169,7 @@ jobs:
               - .github/workflows/ci-cd.yml
             frontend:
               - frontend/**
+              - scripts/deploy-frontend.sh
               - .github/workflows/ci-cd.yml
 
       - name: Compute outputs
@@ -418,13 +419,14 @@ jobs:
           INFRA_CHANGED:     ${{ needs.changed-services.outputs.infra_changed }}
           FRONTEND_CHANGED:  ${{ needs.changed-services.outputs.frontend_changed }}
           FRONTEND_RELEASE:  "${{ github.run_id }}-${{ github.run_attempt }}"
+          FRONTEND_RUN_NUMBER: ${{ github.run_number }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           # appleboy/ssh-action не пробрасывает env с раннера автоматически —
           # переменные надо явно перечислить в envs.
-          envs: AUTH_CHANGED,GATEWAY_CHANGED,PROFILES_CHANGED,EXERCISES_CHANGED,HABITS_CHANGED,WORKOUTS_CHANGED,LEADERBOARD_CHANGED,INFRA_CHANGED,FRONTEND_CHANGED,FRONTEND_RELEASE
+          envs: AUTH_CHANGED,GATEWAY_CHANGED,PROFILES_CHANGED,EXERCISES_CHANGED,HABITS_CHANGED,WORKOUTS_CHANGED,LEADERBOARD_CHANGED,INFRA_CHANGED,FRONTEND_CHANGED,FRONTEND_RELEASE,FRONTEND_RUN_NUMBER
           script: |
             set -e
 
@@ -641,7 +643,7 @@ jobs:
 
             if [ "${FRONTEND_CHANGED}" = "true" ]; then
               echo "→ Publishing frontend release ${FRONTEND_RELEASE}"
-              bash scripts/deploy-frontend.sh publish "${FRONTEND_RELEASE}"
+              bash scripts/deploy-frontend.sh publish "${FRONTEND_RELEASE}" "${FRONTEND_RUN_NUMBER}"
             fi
 
             docker image prune -f
