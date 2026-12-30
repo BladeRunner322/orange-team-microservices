@@ -3,7 +3,7 @@ global:
 
 route:
   receiver: telegram
-  group_by: ['alertname', 'severity']
+  group_by: ['alertname', 'severity', 'environment']
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
@@ -22,7 +22,7 @@ receivers:
         http_config:
           proxy_url: 'socks5://warp:1080'
         message: |
-          {{ if eq .Status "firing" }}🔴{{ else }}🟢{{ end }} <b>[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}</b>
+          {{ if eq .Status "firing" }}🔴{{ else }}🟢{{ end }} <b>[{{ if .CommonLabels.environment }}{{ .CommonLabels.environment | toUpper }}{{ else }}UNKNOWN{{ end }}] [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}</b>
           {{ range .Alerts }}
           <b>Severity:</b> {{ .Labels.severity }}
           {{ if .Annotations.summary }}<b>Summary:</b> {{ .Annotations.summary }}{{ end }}
